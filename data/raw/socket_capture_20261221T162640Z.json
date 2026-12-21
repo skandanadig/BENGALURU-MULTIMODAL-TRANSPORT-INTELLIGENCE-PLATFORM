@@ -1,0 +1,202 @@
+{
+  "captured_at_utc": "2026-12-21T16:26:40.238833+00:00",
+  "config": {
+    "path": "/products/live/partitions/0",
+    "baseUrl": "https://crtslb.chalo.com",
+    "timeout": 20000,
+    "enableCookie": true,
+    "forceReconnection": false,
+    "reconnectionDelay": 1000,
+    "randomizationFactor": 0.5,
+    "reconnectionDelayMax": 5000
+  },
+  "route_ids": [
+    "WflFF29b",
+    "grfO68xv",
+    "zgEhXER9",
+    "9LafiQjd",
+    "O8oSF0Jc",
+    "5TOdeIPI",
+    "ksAQXR3Z",
+    "rbNeosYb"
+  ],
+  "event_count": 44,
+  "events": [
+    {
+      "received_at_utc": "2026-12-21T16:26:25.236379+00:00",
+      "data": "{\"ref\":\"routes:WflFF29b\",\"res\":{\"00i4P3eTCaS9J\":\"{\\\"lSId\\\":\\\"dXF9lhdh\\\",\\\"_longitude\\\":77.67085,\\\"eta\\\":50,\\\"vNo\\\":\\\"KA57F1781\\\",\\\"bearing\\\":244,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"j2LDDl32\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":12.997248,\\\"psTime\\\":1793729014000,\\\"tS\\\":1793729084000,\\\"sId\\\":\\\"lQ8Frmts\\\"}\",\"00nMtYgAE3gt0\":\"{\\\"_longitude\\\":77.71364,\\\"bearing\\\":277,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"4lcZxx4Y\\\",\\\"psTime\\\":1797868261000,\\\"sId\\\":\\\"dXF9lhdh\\\",\\\"lSId\\\":\\\"dXF9lhdh\\\",\\\"eta\\\":139,\\\"vNo\\\":\\\"KA57F1839\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":13.198317,\\\"tS\\\":1797870377000,\\\"hVNo\\\":false}\",\"00nN0l4QQMDAm\":\"{\\\"_longitude\\\":77.705536,\\\"bearing\\\":26,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"4lcZxx4Y\\\",\\\"psTime\\\":1797869925000,\\\"sId\\\":\\\"dXF9lhdh\\\",\\\"lSId\\\":\\\"dXF9lhdh\\\",\\\"eta\\\":115,\\\"vNo\\\":\\\"KA57F1814\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":13.196626,\\\"tS\\\":1797870377000,\\\"hVNo\\\":false}\",\"00nMvZbC6FZkg\":\"{\\\"_longitude\\\":77.69912,\\\"bearing\\\":16,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"taVpv34i\\\",\\\"psTime\\\":1797870077000,\\\"sId\\\":\\\"ITmpxYaD\\\",\\\"lSId\\\":\\\"dXF9lhdh\\\",\\\"eta\\\":369,\\\"vNo\\\":\\\"KA57F4374\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":12.948183,\\\"tS\\\":1797870378000,\\\"hVNo\\\":false}\"},\"requestId\":\"51635d1f-b3a7-41c3-b851-be9d8a2d69bc\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:25.237210+00:00",
+      "data": "{\"ref\":\"routes:grfO68xv\",\"res\":{\"00i4h764vxBmi\":\"{\\\"lSId\\\":\\\"6YPIHIgA\\\",\\\"_longitude\\\":77.6247,\\\"eta\\\":489,\\\"vNo\\\":\\\"KA57F1838\\\",\\\"bearing\\\":153,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"htafGlrW\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":12.914414,\\\"psTime\\\":1793729060000,\\\"tS\\\":1793729080000,\\\"sId\\\":\\\"CvQZtfRQ\\\"}\",\"00nMc6QH3HgYK\":\"{\\\"_longitude\\\":77.62795,\\\"bearing\\\":287,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"c4JvQ68b\\\",\\\"psTime\\\":1797870381000,\\\"sId\\\":\\\"htafGlrW\\\",\\\"lSId\\\":\\\"6YPIHIgA\\\",\\\"eta\\\":100,\\\"vNo\\\":\\\"KA57F2387\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":12.916944,\\\"tS\\\":1797870381000,\\\"hVNo\\\":false}\",\"00nMxQ5DpHz7I\":\"{\\\"_longitude\\\":77.66365,\\\"bearing\\\":177,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"b76VpF5M\\\",\\\"psTime\\\":1797870332000,\\\"sId\\\":\\\"Jv5anQS2\\\",\\\"lSId\\\":\\\"6YPIHIgA\\\",\\\"eta\\\":157,\\\"vNo\\\":\\\"KA57F2385\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":12.998955,\\\"tS\\\":1797870382000,\\\"hVNo\\\":false}\",\"00nMVv07qotO6\":\"{\\\"_longitude\\\":77.65325,\\\"bearing\\\":143,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"u7EMFJGE\\\",\\\"psTime\\\":1797870335000,\\\"sId\\\":\\\"PEqfZPCI\\\",\\\"lSId\\\":\\\"6YPIHIgA\\\",\\\"eta\\\":194,\\\"vNo\\\":\\\"KA57F2175\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":12.870245,\\\"tS\\\":1797870375000,\\\"hVNo\\\":false}\"},\"requestId\":\"244b0232-ace6-471a-a696-7fe7874378f6\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:25.238305+00:00",
+      "data": "{\"ref\":\"routes:zgEhXER9\",\"res\":{\"00nMu3WwoiOVU\":\"{\\\"_longitude\\\":77.70825,\\\"bearing\\\":180,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"4lcZxx4Y\\\",\\\"psTime\\\":1797869630000,\\\"sId\\\":\\\"dXF9lhdh\\\",\\\"lSId\\\":\\\"dXF9lhdh\\\",\\\"eta\\\":0,\\\"vNo\\\":\\\"KA01AR0389\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":13.199271,\\\"tS\\\":1797870070000,\\\"hVNo\\\":false}\",\"00nN0NiNCHjUo\":\"{\\\"_longitude\\\":77.677536,\\\"bearing\\\":90,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"lqniXvnI\\\",\\\"psTime\\\":1797870237000,\\\"sId\\\":\\\"Iq96AD39\\\",\\\"lSId\\\":\\\"dXF9lhdh\\\",\\\"eta\\\":48,\\\"vNo\\\":\\\"KA01AR1672\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":13.198155,\\\"tS\\\":1797870357000,\\\"hVNo\\\":false}\",\"00nMfmZMgzK8A\":\"{\\\"_longitude\\\":77.70617,\\\"bearing\\\":57,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"4lcZxx4Y\\\",\\\"psTime\\\":1797867643000,\\\"sId\\\":\\\"dXF9lhdh\\\",\\\"lSId\\\":\\\"dXF9lhdh\\\",\\\"eta\\\":55,\\\"vNo\\\":\\\"KA01AR4671\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":13.19855,\\\"tS\\\":1797870313000,\\\"hVNo\\\":false}\",\"00nN8RmSpvxdy\":\"{\\\"_longitude\\\":77.59154,\\\"bearing\\\":23,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"LKG19B97\\\",\\\"psTime\\\":1797870298000,\\\"sId\\\":\\\"seLvwyM2\\\",\\\"lSId\\\":\\\"dXF9lhdh\\\",\\\"eta\\\":49,\\\"vNo\\\":\\\"KA01AR3642\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":13.046908,\\\"tS\\\":1797870358000,\\\"hVNo\\\":false}\",\"00nN2ebInqC1Z\":\"{\\\"_longitude\\\":77.60056,\\\"bearing\\\":18,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"QEiDMtsm\\\",\\\"psTime\\\":1797870337000,\\\"sId\\\":\\\"6hJQhWhc\\\",\\\"lSId\\\":\\\"dXF9lhdh\\\",\\\"eta\\\":111,\\\"vNo\\\":\\\"KA01AR4164\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":13.104558,\\\"tS\\\":1797870337000,\\\"hVNo\\\":false}\",\"00nMrZOwwcIXA\":\"{\\\"_longitude\\\":77.70794,\\\"bearing\\\":180,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"4lcZxx4Y\\\",\\\"psTime\\\":1797869395000,\\\"sId\\\":\\\"dXF9lhdh\\\",\\\"lSId\\\":\\\"dXF9lhdh\\\",\\\"eta\\\":0,\\\"vNo\\\":\\\"KA01AR4168\\\",\\\"_isHalted\\\":true,\\\"_latitude\\\":13.199278,\\\"tS\\\":1797870337000,\\\"hVNo\\\":false}\"},\"requestId\":\"76c01a25-bc56-46da-b458-41d8e4bf178c\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:25.239120+00:00",
+      "data": "{\"ref\":\"routes:9LafiQjd\",\"res\":{\"00nMuY87IzzRh\":\"{\\\"_longitude\\\":77.57238,\\\"bearing\\\":88,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"MuAU2Xj7\\\",\\\"psTime\\\":1797869388000,\\\"sId\\\":\\\"5zunAhWl\\\",\\\"lSId\\\":\\\"5zunAhWl\\\",\\\"eta\\\":27,\\\"vNo\\\":\\\"KA01AR4162\\\",\\\"_isHalted\\\":true,\\\"_latitude\\\":12.977517,\\\"tS\\\":1797870348000,\\\"hVNo\\\":false}\",\"00nNAcAmOP1aE\":\"{\\\"_longitude\\\":77.64281,\\\"bearing\\\":214,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"yUPHmWGC\\\",\\\"psTime\\\":1797870307000,\\\"sId\\\":\\\"kMB7pZ0I\\\",\\\"lSId\\\":\\\"5zunAhWl\\\",\\\"eta\\\":176,\\\"vNo\\\":\\\"KA01AR3635\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":13.185788,\\\"tS\\\":1797870363000,\\\"hVNo\\\":false}\",\"00nN7YNChwJZR\":\"{\\\"_longitude\\\":77.60368,\\\"bearing\\\":210,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"jOgNyTln\\\",\\\"psTime\\\":1797870366000,\\\"sId\\\":\\\"wa8xosW8\\\",\\\"lSId\\\":\\\"5zunAhWl\\\",\\\"eta\\\":84,\\\"vNo\\\":\\\"KA01AR4575\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":13.109047,\\\"tS\\\":1797870366000,\\\"hVNo\\\":false}\",\"00i4XJhw2F0Ih\":\"{\\\"lSId\\\":\\\"5zunAhWl\\\",\\\"_longitude\\\":77.58756,\\\"eta\\\":16,\\\"vNo\\\":\\\"KA01AR3653\\\",\\\"bearing\\\":203,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"nxjkGYCV\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":13.03164,\\\"psTime\\\":1793728983000,\\\"tS\\\":1793729043000,\\\"sId\\\":\\\"4weuSbQH\\\"}\",\"00nMuICxWFY5S\":\"{\\\"_longitude\\\":77.57218,\\\"bearing\\\":162,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"MuAU2Xj7\\\",\\\"psTime\\\":1797870050000,\\\"sId\\\":\\\"5zunAhWl\\\",\\\"lSId\\\":\\\"5zunAhWl\\\",\\\"eta\\\":284,\\\"vNo\\\":\\\"KA01AR4674\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":12.984847,\\\"tS\\\":1797870330000,\\\"hVNo\\\":false}\"},\"requestId\":\"0ba73681-d7cd-4bcd-b766-1a3b71594f91\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:25.239287+00:00",
+      "data": "{\"ref\":\"routes:O8oSF0Jc\",\"res\":{},\"requestId\":\"6edfb481-831d-4b15-b7bc-6d0ea022388b\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:25.256940+00:00",
+      "data": "{\"ref\":\"routes:5TOdeIPI\",\"res\":{\"00nMkxxK1C7EG\":\"{\\\"_longitude\\\":77.5942,\\\"bearing\\\":255,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"BgCC4zrw\\\",\\\"psTime\\\":1797869003000,\\\"sId\\\":\\\"CHZyZ0Nw\\\",\\\"lSId\\\":\\\"Ao1qentb\\\",\\\"eta\\\":105,\\\"vNo\\\":\\\"KA51AK0442\\\",\\\"_isHalted\\\":true,\\\"_latitude\\\":13.043125,\\\"tS\\\":1797870363000,\\\"hVNo\\\":false}\",\"00nNALDJKreE4\":\"{\\\"_longitude\\\":77.61042,\\\"bearing\\\":285,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"BgCC4zrw\\\",\\\"psTime\\\":1797870149000,\\\"sId\\\":\\\"CHZyZ0Nw\\\",\\\"lSId\\\":\\\"Ao1qentb\\\",\\\"eta\\\":245,\\\"vNo\\\":\\\"KA51AJ8572\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":13.043034,\\\"tS\\\":1797870359000,\\\"hVNo\\\":false}\",\"00nMtoMSn5TVY\":\"{\\\"_longitude\\\":77.64126,\\\"bearing\\\":295,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"3RBNDGdt\\\",\\\"psTime\\\":1797870307000,\\\"sId\\\":\\\"264Q9qNH\\\",\\\"lSId\\\":\\\"Ao1qentb\\\",\\\"eta\\\":75,\\\"vNo\\\":\\\"KA51AJ8910\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":13.025102,\\\"tS\\\":1797870367000,\\\"hVNo\\\":false}\",\"00nMrkDbJKAdt\":\"{\\\"_longitude\\\":77.614365,\\\"bearing\\\":301,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"BgCC4zrw\\\",\\\"psTime\\\":1797870323000,\\\"sId\\\":\\\"CHZyZ0Nw\\\",\\\"lSId\\\":\\\"Ao1qentb\\\",\\\"eta\\\":268,\\\"vNo\\\":\\\"KA51AJ8902\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":13.041638,\\\"tS\\\":1797870363000,\\\"hVNo\\\":false}\",\"00nN4QXAhWbmT\":\"{\\\"_longitude\\\":77.6988,\\\"bearing\\\":18,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"BZNG51Vk\\\",\\\"psTime\\\":1797870301000,\\\"sId\\\":\\\"VptTRd0V\\\",\\\"lSId\\\":\\\"Ao1qentb\\\",\\\"eta\\\":14,\\\"vNo\\\":\\\"KA51AJ9862\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":12.947723,\\\"tS\\\":1797870371000,\\\"hVNo\\\":false}\",\"00nN4WWV1rr6m\":\"{\\\"_longitude\\\":77.69926,\\\"bearing\\\":9,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"BZNG51Vk\\\",\\\"psTime\\\":1797870108000,\\\"sId\\\":\\\"VptTRd0V\\\",\\\"lSId\\\":\\\"Ao1qentb\\\",\\\"eta\\\":11,\\\"vNo\\\":\\\"KA51AJ8584\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":12.948934,\\\"tS\\\":1797870368000,\\\"hVNo\\\":false}\",\"00nN1GemnUNpg\":\"{\\\"_longitude\\\":77.701294,\\\"bearing\\\":8,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"VptTRd0V\\\",\\\"psTime\\\":1797870322000,\\\"sId\\\":\\\"ITmpxYaD\\\",\\\"lSId\\\":\\\"Ao1qentb\\\",\\\"eta\\\":0,\\\"vNo\\\":\\\"KA51AJ8595\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":12.960183,\\\"tS\\\":1797870362000,\\\"hVNo\\\":false}\",\"00nN54vBviXtQ\":\"{\\\"_longitude\\\":77.69918,\\\"bearing\\\":10,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"taVpv34i\\\",\\\"psTime\\\":1797869995000,\\\"sId\\\":\\\"BZNG51Vk\\\",\\\"lSId\\\":\\\"Ao1qentb\\\",\\\"eta\\\":97,\\\"vNo\\\":\\\"KA51AJ8587\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":12.948853,\\\"tS\\\":1797870375000,\\\"hVNo\\\":false}\",\"00nMmiBEeCs4G\":\"{\\\"_longitude\\\":77.589836,\\\"bearing\\\":277,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"BgCC4zrw\\\",\\\"psTime\\\":1797869622000,\\\"sId\\\":\\\"CHZyZ0Nw\\\",\\\"lSId\\\":\\\"Ao1qentb\\\",\\\"eta\\\":129,\\\"vNo\\\":\\\"KA57F5157\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":13.042552,\\\"tS\\\":1797870369000,\\\"hVNo\\\":false}\",\"00nMssoLaGEXi\":\"{\\\"_longitude\\\":77.61665,\\\"bearing\\\":283,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"BgCC4zrw\\\",\\\"psTime\\\":1797870345000,\\\"sId\\\":\\\"CHZyZ0Nw\\\",\\\"lSId\\\":\\\"Ao1qentb\\\",\\\"eta\\\":281,\\\"vNo\\\":\\\"KA51AJ8603\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":13.040935,\\\"tS\\\":1797870365000,\\\"hVNo\\\":false}\",\"00nMzjiUeyHku\":\"{\\\"_longitude\\\":77.626495,\\\"bearing\\\":302,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"NFhDOOXE\\\",\\\"psTime\\\":1797870332000,\\\"sId\\\":\\\"ccVKmd2D\\\",\\\"lSId\\\":\\\"Ao1qentb\\\",\\\"eta\\\":131,\\\"vNo\\\":\\\"KA57F6349\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":13.037561,\\\"tS\\\":1797870382000,\\\"hVNo\\\":false}\"},\"requestId\":\"b7d05ae0-a0fd-4385-b17b-6090dac0fad7\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:25.257791+00:00",
+      "data": "{\"ref\":\"routes:ksAQXR3Z\",\"res\":{\"00nMxN5jnRon4\":\"{\\\"_longitude\\\":77.60285,\\\"bearing\\\":356,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"sljvRLG9\\\",\\\"psTime\\\":1797870307000,\\\"sId\\\":\\\"9HRDnjuX\\\",\\\"lSId\\\":\\\"tStdLxCs\\\",\\\"eta\\\":11,\\\"vNo\\\":\\\"KA51AJ7202\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":12.944142,\\\"tS\\\":1797870367000,\\\"hVNo\\\":false}\",\"00nN0uZhAb4bZ\":\"{\\\"_longitude\\\":77.600464,\\\"bearing\\\":1,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"2h91tMdf\\\",\\\"psTime\\\":1797870356000,\\\"sId\\\":\\\"m8gfCdVM\\\",\\\"lSId\\\":\\\"tStdLxCs\\\",\\\"eta\\\":240,\\\"vNo\\\":\\\"KA51AJ7209\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":12.927848,\\\"tS\\\":1797870366000,\\\"hVNo\\\":false}\",\"00nN91mNlFV1l\":\"{\\\"_longitude\\\":77.588486,\\\"bearing\\\":6,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"HVhvdfBF\\\",\\\"psTime\\\":1797870313000,\\\"sId\\\":\\\"1RtDmoCl\\\",\\\"lSId\\\":\\\"tStdLxCs\\\",\\\"eta\\\":60,\\\"vNo\\\":\\\"KA51AJ6922\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":12.853477,\\\"tS\\\":1797870363000,\\\"hVNo\\\":false}\",\"00nN4XwueCesj\":\"{\\\"_longitude\\\":77.59763,\\\"bearing\\\":22,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"wmKd0IZS\\\",\\\"psTime\\\":1797870345000,\\\"sId\\\":\\\"ERHNng7a\\\",\\\"lSId\\\":\\\"tStdLxCs\\\",\\\"eta\\\":19,\\\"vNo\\\":\\\"KA51AK1285\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":12.889449,\\\"tS\\\":1797870365000,\\\"hVNo\\\":false}\"},\"requestId\":\"6879c66b-e73e-4134-80ab-c3292fa167f8\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:25.258654+00:00",
+      "data": "{\"ref\":\"routes:rbNeosYb\",\"res\":{\"00nN0OwP8Beeg\":\"{\\\"_longitude\\\":77.58833,\\\"bearing\\\":180,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"67Etq9c4\\\",\\\"psTime\\\":1797870357000,\\\"sId\\\":\\\"LUBcJJyt\\\",\\\"lSId\\\":\\\"AmJnjGOV\\\",\\\"eta\\\":39,\\\"vNo\\\":\\\"KA51AJ7203\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":12.848272,\\\"tS\\\":1797870367000,\\\"hVNo\\\":false}\",\"00nN4S3kP4sug\":\"{\\\"_longitude\\\":77.60131,\\\"bearing\\\":192,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"Pk1Gbgqq\\\",\\\"psTime\\\":1797870290000,\\\"sId\\\":\\\"AF4DrXFa\\\",\\\"lSId\\\":\\\"AmJnjGOV\\\",\\\"eta\\\":31,\\\"vNo\\\":\\\"KA51AJ6373\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":12.902171,\\\"tS\\\":1797870360000,\\\"hVNo\\\":false}\",\"00nMryp4iwcXw\":\"{\\\"_longitude\\\":77.57761,\\\"bearing\\\":102,\\\"opId\\\":\\\"5814\\\",\\\"psId\\\":\\\"s9Hfpruk\\\",\\\"psTime\\\":1797869979000,\\\"sId\\\":\\\"AmJnjGOV\\\",\\\"lSId\\\":\\\"AmJnjGOV\\\",\\\"eta\\\":0,\\\"vNo\\\":\\\"KA51AK3401\\\",\\\"_isHalted\\\":false,\\\"_latitude\\\":12.8007345,\\\"tS\\\":1797870369000,\\\"hVNo\\\":false}\"},\"requestId\":\"4dbc35b8-08e3-41d0-9a0f-20fa4ee180dd\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:25.789732+00:00",
+      "data": "{\"res\":{\"00nMtoMSn5TVY\":{\"_longitude\":77.640594,\"bearing\":296,\"opId\":\"5814\",\"psId\":\"3RBNDGdt\",\"psTime\":1797870307000,\"sId\":\"264Q9qNH\",\"lSId\":\"Ao1qentb\",\"eta\":64,\"vNo\":\"KA51AJ8910\",\"_isHalted\":false,\"_latitude\":13.025393,\"tS\":1797870377000,\"hVNo\":false}},\"ref\":\"routes:5TOdeIPI\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:26.138519+00:00",
+      "data": "{\"res\":{\"00nMrkDbJKAdt\":{\"_longitude\":77.61416,\"bearing\":301,\"opId\":\"5814\",\"psId\":\"BgCC4zrw\",\"psTime\":1797870323000,\"sId\":\"CHZyZ0Nw\",\"lSId\":\"Ao1qentb\",\"eta\":267,\"vNo\":\"KA51AJ8902\",\"_isHalted\":false,\"_latitude\":13.041762,\"tS\":1797870373000,\"hVNo\":false}},\"ref\":\"routes:5TOdeIPI\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:26.224070+00:00",
+      "data": "{\"res\":{\"00nMVv07qotO6\":{\"_longitude\":77.65325,\"bearing\":143,\"opId\":\"5814\",\"psId\":\"u7EMFJGE\",\"psTime\":1797870335000,\"sId\":\"PEqfZPCI\",\"lSId\":\"6YPIHIgA\",\"eta\":194,\"vNo\":\"KA57F2175\",\"_isHalted\":false,\"_latitude\":12.870245,\"tS\":1797870385000,\"hVNo\":false}},\"ref\":\"routes:grfO68xv\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:26.614677+00:00",
+      "data": "{\"res\":{\"00nMkxxK1C7EG\":{\"_longitude\":77.5942,\"bearing\":255,\"opId\":\"5814\",\"psId\":\"BgCC4zrw\",\"psTime\":1797869003000,\"sId\":\"CHZyZ0Nw\",\"lSId\":\"Ao1qentb\",\"eta\":105,\"vNo\":\"KA51AK0442\",\"_isHalted\":true,\"_latitude\":13.043125,\"tS\":1797870373000,\"hVNo\":false}},\"ref\":\"routes:5TOdeIPI\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:27.019305+00:00",
+      "data": "{\"res\":{\"00nN54vBviXtQ\":{\"_longitude\":77.69922,\"bearing\":10,\"opId\":\"5814\",\"psId\":\"taVpv34i\",\"psTime\":1797869995000,\"sId\":\"BZNG51Vk\",\"lSId\":\"Ao1qentb\",\"eta\":93,\"vNo\":\"KA51AJ8587\",\"_isHalted\":false,\"_latitude\":12.94896,\"tS\":1797870385000,\"hVNo\":false}},\"ref\":\"routes:5TOdeIPI\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:27.020154+00:00",
+      "data": "{\"res\":{\"00nNALDJKreE4\":{\"_longitude\":77.61064,\"bearing\":285,\"opId\":\"5814\",\"psId\":\"BgCC4zrw\",\"psTime\":1797870149000,\"sId\":\"CHZyZ0Nw\",\"lSId\":\"Ao1qentb\",\"eta\":246,\"vNo\":\"KA51AJ8572\",\"_isHalted\":false,\"_latitude\":13.04296,\"tS\":1797870369000,\"hVNo\":false}},\"ref\":\"routes:5TOdeIPI\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:27.734501+00:00",
+      "data": "{\"res\":{\"00nMssoLaGEXi\":{\"_longitude\":77.615425,\"bearing\":288,\"opId\":\"5814\",\"psId\":\"BgCC4zrw\",\"psTime\":1797870345000,\"sId\":\"CHZyZ0Nw\",\"lSId\":\"Ao1qentb\",\"eta\":274,\"vNo\":\"KA51AJ8603\",\"_isHalted\":false,\"_latitude\":13.04127,\"tS\":1797870375000,\"hVNo\":false}},\"ref\":\"routes:5TOdeIPI\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:28.344220+00:00",
+      "data": "{\"res\":{\"00nN4XwueCesj\":{\"_longitude\":77.597855,\"bearing\":22,\"opId\":\"5814\",\"psId\":\"wmKd0IZS\",\"psTime\":1797870345000,\"sId\":\"ERHNng7a\",\"lSId\":\"tStdLxCs\",\"eta\":5,\"vNo\":\"KA51AK1285\",\"_isHalted\":false,\"_latitude\":12.890155,\"tS\":1797870375000,\"hVNo\":false}},\"ref\":\"routes:ksAQXR3Z\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:28.491745+00:00",
+      "data": "{\"res\":{\"00nN0l4QQMDAm\":{\"_longitude\":77.705635,\"bearing\":21,\"opId\":\"5814\",\"psId\":\"4lcZxx4Y\",\"psTime\":1797869925000,\"sId\":\"dXF9lhdh\",\"lSId\":\"dXF9lhdh\",\"eta\":110,\"vNo\":\"KA57F1814\",\"_isHalted\":false,\"_latitude\":13.196821,\"tS\":1797870387000,\"hVNo\":false}},\"ref\":\"routes:WflFF29b\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:29.529406+00:00",
+      "data": "{\"res\":{\"00nMxN5jnRon4\":{\"_longitude\":77.60285,\"bearing\":356,\"opId\":\"5814\",\"psId\":\"sljvRLG9\",\"psTime\":1797870307000,\"sId\":\"9HRDnjuX\",\"lSId\":\"tStdLxCs\",\"eta\":11,\"vNo\":\"KA51AJ7202\",\"_isHalted\":false,\"_latitude\":12.944142,\"tS\":1797870377000,\"hVNo\":false}},\"ref\":\"routes:ksAQXR3Z\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:29.529992+00:00",
+      "data": "{\"res\":{\"00nMtYgAE3gt0\":{\"_longitude\":77.71364,\"bearing\":180,\"opId\":\"5814\",\"psId\":\"4lcZxx4Y\",\"psTime\":1797868261000,\"sId\":\"dXF9lhdh\",\"lSId\":\"dXF9lhdh\",\"eta\":138,\"vNo\":\"KA57F1839\",\"_isHalted\":false,\"_latitude\":13.198293,\"tS\":1797870388000,\"hVNo\":false}},\"ref\":\"routes:WflFF29b\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:29.530482+00:00",
+      "data": "{\"res\":{\"00nN4S3kP4sug\":{\"_longitude\":77.60121,\"bearing\":183,\"opId\":\"5814\",\"psId\":\"Pk1Gbgqq\",\"psTime\":1797870290000,\"sId\":\"AF4DrXFa\",\"lSId\":\"AmJnjGOV\",\"eta\":16,\"vNo\":\"KA51AJ6373\",\"_isHalted\":false,\"_latitude\":12.901516,\"tS\":1797870370000,\"hVNo\":false}},\"ref\":\"routes:rbNeosYb\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:29.555293+00:00",
+      "data": "{\"res\":{\"00nMvZbC6FZkg\":{\"_longitude\":77.69913,\"bearing\":13,\"opId\":\"5814\",\"psId\":\"taVpv34i\",\"psTime\":1797870077000,\"sId\":\"ITmpxYaD\",\"lSId\":\"dXF9lhdh\",\"eta\":362,\"vNo\":\"KA57F4374\",\"_isHalted\":false,\"_latitude\":12.948395,\"tS\":1797870388000,\"hVNo\":false}},\"ref\":\"routes:WflFF29b\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:29.555813+00:00",
+      "data": "{\"res\":{\"00nN0uZhAb4bZ\":{\"_longitude\":77.60047,\"bearing\":1,\"opId\":\"5814\",\"psId\":\"2h91tMdf\",\"psTime\":1797870356000,\"sId\":\"m8gfCdVM\",\"lSId\":\"tStdLxCs\",\"eta\":235,\"vNo\":\"KA51AJ7209\",\"_isHalted\":false,\"_latitude\":12.928064,\"tS\":1797870376000,\"hVNo\":false}},\"ref\":\"routes:ksAQXR3Z\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:31.113813+00:00",
+      "data": "{\"res\":{\"00nN91mNlFV1l\":{\"_longitude\":77.58863,\"bearing\":6,\"opId\":\"5814\",\"psId\":\"HVhvdfBF\",\"psTime\":1797870313000,\"sId\":\"1RtDmoCl\",\"lSId\":\"tStdLxCs\",\"eta\":41,\"vNo\":\"KA51AJ6922\",\"_isHalted\":false,\"_latitude\":12.854501,\"tS\":1797870373000,\"hVNo\":false}},\"ref\":\"routes:ksAQXR3Z\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:32.855469+00:00",
+      "data": "{\"res\":{\"00nMc6QH3HgYK\":{\"_longitude\":77.62667,\"bearing\":287,\"opId\":\"5814\",\"psId\":\"c4JvQ68b\",\"psTime\":1797870381000,\"sId\":\"htafGlrW\",\"lSId\":\"6YPIHIgA\",\"eta\":78,\"vNo\":\"KA57F2387\",\"_isHalted\":false,\"_latitude\":12.917334,\"tS\":1797870391000,\"hVNo\":false}},\"ref\":\"routes:grfO68xv\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:33.469036+00:00",
+      "data": "{\"res\":{\"00nMryp4iwcXw\":{\"_longitude\":77.57761,\"bearing\":102,\"opId\":\"5814\",\"psId\":\"s9Hfpruk\",\"psTime\":1797869979000,\"sId\":\"AmJnjGOV\",\"lSId\":\"AmJnjGOV\",\"eta\":0,\"vNo\":\"KA51AK3401\",\"_isHalted\":false,\"_latitude\":12.8007345,\"tS\":1797870379000,\"hVNo\":false}},\"ref\":\"routes:rbNeosYb\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:33.777781+00:00",
+      "data": "{\"res\":{\"00nMxQ5DpHz7I\":{\"_longitude\":77.663864,\"bearing\":149,\"opId\":\"5814\",\"psId\":\"b76VpF5M\",\"psTime\":1797870332000,\"sId\":\"Jv5anQS2\",\"lSId\":\"6YPIHIgA\",\"eta\":136,\"vNo\":\"KA57F2385\",\"_isHalted\":false,\"_latitude\":12.997965,\"tS\":1797870393000,\"hVNo\":false}},\"ref\":\"routes:grfO68xv\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:33.801095+00:00",
+      "data": "{\"res\":{\"00nN0OwP8Beeg\":{\"_longitude\":77.58833,\"bearing\":182,\"opId\":\"5814\",\"psId\":\"67Etq9c4\",\"psTime\":1797870357000,\"sId\":\"LUBcJJyt\",\"lSId\":\"AmJnjGOV\",\"eta\":30,\"vNo\":\"KA51AJ7203\",\"_isHalted\":false,\"_latitude\":12.847854,\"tS\":1797870377000,\"hVNo\":false}},\"ref\":\"routes:rbNeosYb\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:34.009602+00:00",
+      "data": "{\"res\":{\"00nN4WWV1rr6m\":{\"_longitude\":77.69927,\"bearing\":10,\"opId\":\"5814\",\"psId\":\"BZNG51Vk\",\"psTime\":1797870108000,\"sId\":\"BZNG51Vk\",\"lSId\":\"Ao1qentb\",\"eta\":90,\"vNo\":\"KA51AJ8584\",\"_isHalted\":false,\"_latitude\":12.949034,\"tS\":1797870378000,\"hVNo\":false}},\"ref\":\"routes:5TOdeIPI\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:34.390385+00:00",
+      "data": "{\"res\":{\"00nMzjiUeyHku\":{\"_longitude\":77.62593,\"bearing\":316,\"opId\":\"5814\",\"psId\":\"NFhDOOXE\",\"psTime\":1797870332000,\"sId\":\"ccVKmd2D\",\"lSId\":\"Ao1qentb\",\"eta\":126,\"vNo\":\"KA57F6349\",\"_isHalted\":false,\"_latitude\":13.037928,\"tS\":1797870392000,\"hVNo\":false}},\"ref\":\"routes:5TOdeIPI\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:34.483706+00:00",
+      "data": "{\"res\":{\"00nN4QXAhWbmT\":{\"_longitude\":77.698784,\"bearing\":18,\"opId\":\"5814\",\"psId\":\"BZNG51Vk\",\"psTime\":1797870301000,\"sId\":\"VptTRd0V\",\"lSId\":\"Ao1qentb\",\"eta\":14,\"vNo\":\"KA51AJ9862\",\"_isHalted\":false,\"_latitude\":12.947736,\"tS\":1797870381000,\"hVNo\":false}},\"ref\":\"routes:5TOdeIPI\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:35.823627+00:00",
+      "data": "{\"res\":{\"00nMtoMSn5TVY\":{\"_longitude\":77.63991,\"bearing\":292,\"opId\":\"5814\",\"psId\":\"3RBNDGdt\",\"psTime\":1797870307000,\"sId\":\"264Q9qNH\",\"lSId\":\"Ao1qentb\",\"eta\":53,\"vNo\":\"KA51AJ8910\",\"_isHalted\":false,\"_latitude\":13.025674,\"tS\":1797870387000,\"hVNo\":false}},\"ref\":\"routes:5TOdeIPI\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:36.831207+00:00",
+      "data": "{\"res\":{\"00nMrkDbJKAdt\":{\"_longitude\":77.614,\"bearing\":301,\"opId\":\"5814\",\"psId\":\"BgCC4zrw\",\"psTime\":1797870323000,\"sId\":\"CHZyZ0Nw\",\"lSId\":\"Ao1qentb\",\"eta\":266,\"vNo\":\"KA51AJ8902\",\"_isHalted\":false,\"_latitude\":13.041872,\"tS\":1797870383000,\"hVNo\":false}},\"ref\":\"routes:5TOdeIPI\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:36.832053+00:00",
+      "data": "{\"res\":{\"00nMVv07qotO6\":{\"_longitude\":77.65326,\"bearing\":143,\"opId\":\"5814\",\"psId\":\"u7EMFJGE\",\"psTime\":1797870335000,\"sId\":\"PEqfZPCI\",\"lSId\":\"6YPIHIgA\",\"eta\":194,\"vNo\":\"KA57F2175\",\"_isHalted\":false,\"_latitude\":12.870243,\"tS\":1797870395000,\"hVNo\":false}},\"ref\":\"routes:grfO68xv\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:36.872359+00:00",
+      "data": "{\"res\":{\"00nN54vBviXtQ\":{\"_longitude\":77.69926,\"bearing\":10,\"opId\":\"5814\",\"psId\":\"taVpv34i\",\"psTime\":1797869995000,\"sId\":\"BZNG51Vk\",\"lSId\":\"Ao1qentb\",\"eta\":88,\"vNo\":\"KA51AJ8587\",\"_isHalted\":false,\"_latitude\":12.949079,\"tS\":1797870395000,\"hVNo\":false}},\"ref\":\"routes:5TOdeIPI\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:37.669132+00:00",
+      "data": "{\"res\":{\"00nMssoLaGEXi\":{\"_longitude\":77.61429,\"bearing\":301,\"opId\":\"5814\",\"psId\":\"BgCC4zrw\",\"psTime\":1797870345000,\"sId\":\"CHZyZ0Nw\",\"lSId\":\"Ao1qentb\",\"eta\":268,\"vNo\":\"KA51AJ8603\",\"_isHalted\":false,\"_latitude\":13.041658,\"tS\":1797870385000,\"hVNo\":false}},\"ref\":\"routes:5TOdeIPI\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:38.297699+00:00",
+      "data": "{\"res\":{\"00nN4XwueCesj\":{\"_longitude\":77.59791,\"bearing\":22,\"opId\":\"5814\",\"psId\":\"wmKd0IZS\",\"psTime\":1797870345000,\"sId\":\"ERHNng7a\",\"lSId\":\"tStdLxCs\",\"eta\":0,\"vNo\":\"KA51AK1285\",\"_isHalted\":false,\"_latitude\":12.89035,\"tS\":1797870385000,\"hVNo\":false}},\"ref\":\"routes:ksAQXR3Z\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:38.298422+00:00",
+      "data": "{\"res\":{\"00nNBWkDMN5tJ\":{\"_longitude\":77.70939,\"bearing\":91,\"opId\":\"5814\",\"psId\":\"vIyPh7Jx\",\"psTime\":0,\"sId\":\"Ck9VU4ut\",\"lSId\":\"6YPIHIgA\",\"eta\":100,\"vNo\":\"KA57F2300\",\"_isHalted\":false,\"_latitude\":13.198293,\"tS\":1797870397000,\"hVNo\":false}},\"ref\":\"routes:grfO68xv\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:38.556074+00:00",
+      "data": "{\"res\":{\"00nN0l4QQMDAm\":{\"_longitude\":77.70556,\"bearing\":344,\"opId\":\"5814\",\"psId\":\"4lcZxx4Y\",\"psTime\":1797869925000,\"sId\":\"dXF9lhdh\",\"lSId\":\"dXF9lhdh\",\"eta\":97,\"vNo\":\"KA57F1814\",\"_isHalted\":false,\"_latitude\":13.197358,\"tS\":1797870397000,\"hVNo\":false}},\"ref\":\"routes:WflFF29b\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:39.202893+00:00",
+      "data": "{\"res\":{\"00nMxN5jnRon4\":{\"_longitude\":77.60285,\"bearing\":356,\"opId\":\"5814\",\"psId\":\"sljvRLG9\",\"psTime\":1797870307000,\"sId\":\"9HRDnjuX\",\"lSId\":\"tStdLxCs\",\"eta\":11,\"vNo\":\"KA51AJ7202\",\"_isHalted\":false,\"_latitude\":12.944142,\"tS\":1797870387000,\"hVNo\":false}},\"ref\":\"routes:ksAQXR3Z\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:39.245841+00:00",
+      "data": "{\"res\":{\"00nMtYgAE3gt0\":{\"_longitude\":77.71365,\"bearing\":40,\"opId\":\"5814\",\"psId\":\"4lcZxx4Y\",\"psTime\":1797868261000,\"sId\":\"dXF9lhdh\",\"lSId\":\"dXF9lhdh\",\"eta\":138,\"vNo\":\"KA57F1839\",\"_isHalted\":false,\"_latitude\":13.19831,\"tS\":1797870398000,\"hVNo\":false}},\"ref\":\"routes:WflFF29b\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:39.487713+00:00",
+      "data": "{\"res\":{\"00nMvZbC6FZkg\":{\"_longitude\":77.69916,\"bearing\":13,\"opId\":\"5814\",\"psId\":\"taVpv34i\",\"psTime\":1797870077000,\"sId\":\"ITmpxYaD\",\"lSId\":\"dXF9lhdh\",\"eta\":361,\"vNo\":\"KA57F4374\",\"_isHalted\":false,\"_latitude\":12.948453,\"tS\":1797870398000,\"hVNo\":false}},\"ref\":\"routes:WflFF29b\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:39.509794+00:00",
+      "data": "{\"res\":{\"00nN0uZhAb4bZ\":{\"_longitude\":77.600464,\"bearing\":1,\"opId\":\"5814\",\"psId\":\"2h91tMdf\",\"psTime\":1797870356000,\"sId\":\"m8gfCdVM\",\"lSId\":\"tStdLxCs\",\"eta\":226,\"vNo\":\"KA51AJ7209\",\"_isHalted\":false,\"_latitude\":12.928479,\"tS\":1797870386000,\"hVNo\":false}},\"ref\":\"routes:ksAQXR3Z\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:40.127178+00:00",
+      "data": "{\"res\":{\"00nN4S3kP4sug\":{\"_longitude\":77.60119,\"bearing\":183,\"opId\":\"5814\",\"psId\":\"Pk1Gbgqq\",\"psTime\":1797870290000,\"sId\":\"AF4DrXFa\",\"lSId\":\"AmJnjGOV\",\"eta\":0,\"vNo\":\"KA51AJ6373\",\"_isHalted\":false,\"_latitude\":12.900893,\"tS\":1797870380000,\"hVNo\":false}},\"ref\":\"routes:rbNeosYb\"}"
+    },
+    {
+      "received_at_utc": "2026-12-21T16:26:40.127960+00:00",
+      "data": "{\"res\":{\"00nNALDJKreE4\":{\"_longitude\":77.61098,\"bearing\":285,\"opId\":\"5814\",\"psId\":\"BgCC4zrw\",\"psTime\":1797870149000,\"sId\":\"CHZyZ0Nw\",\"lSId\":\"Ao1qentb\",\"eta\":248,\"vNo\":\"KA51AJ8572\",\"_isHalted\":false,\"_latitude\":13.042938,\"tS\":1797870379000,\"hVNo\":false}},\"ref\":\"routes:5TOdeIPI\"}"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+# Virtual environment
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+
+# Large raw files (exceeds GitHub 100 MB limit)
+data/raw/routes_raw.json

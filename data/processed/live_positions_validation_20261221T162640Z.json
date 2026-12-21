@@ -1,0 +1,12 @@
+{
+  "total_messages_received": 44,
+  "snapshot_messages": 8,
+  "incremental_messages": 36,
+  "invalid_messages": 0,
+  "total_parsed_observations": 73,
+  "duplicate_records": 0,
+  "observations_after_dedup": 73,
+  "unique_vehicles": 38,
+  "invalid_coordinates": 0,
+  "missing_timestamps": 0
+}

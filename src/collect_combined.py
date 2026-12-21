@@ -22,6 +22,7 @@ import pandas as pd
 from collect_crowding import CROWDING_COLUMNS, fetch_crowding_batch, save_crowding_parquet
 from collect_live_socket import get_socket_config
 from config import PROCESSED_DIR, RAW_DIR
+from live_state import LiveStateStore
 from parse_live_telemetry import parse_events, parse_message, save_partitioned_parquet
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -179,6 +180,10 @@ def run_combined(
     }
 
     report_path = PROCESSED_DIR / f"validation_report_{run_tag}.json"
+    live_store = LiveStateStore()
+    live_store.meta["run_tag"] = run_tag
+    live_store.meta["collector_started_at"] = datetime.now(timezone.utc).isoformat()
+    live_store.meta["subscribed_route_count"] = len(route_ids)
 
     def _flush_checkpoint(label: str = "checkpoint") -> tuple[list[Path], list[Path], dict[str, Any]]:
         with state_lock:
@@ -277,8 +282,12 @@ def run_combined(
                     crowding_stats["total_retries"] += max(0, stats["attempts"] - 1)
                     crowding_stats["vehicles_with_no_response"] += len(stats.get("missing_vehicles", []))
                     crowding_rows.extend(rows)
+                    for cr in rows:
+                        live_store.update_crowding(cr)
                     if rows:
                         lifecycle["last_crowding_response_timestamp"] = rows[-1].get("response_timestamp")
+                    live_store.meta["api_failure_count"] = crowding_stats["batches_failed"]
+                    live_store.flush(force=True)
                 logger.info("Crowding poll batch: %s", json.dumps(stats))
 
         logger.info("Crowding worker stopped cleanly")
@@ -334,9 +343,12 @@ def run_combined(
                 vno = r.get("vehicle_number")
                 if vno:
                     latest_vehicles[vno] = now
+                    live_store.update_vehicle(r)
                 ts_val = r.get("telemetry_timestamp")
                 if ts_val:
                     lifecycle["last_telemetry_timestamp"] = ts_val
+            live_store.meta["reconnect_count"] = lifecycle["reconnects"]
+            live_store.flush(force=False)
 
     worker = threading.Thread(target=crowding_worker, daemon=True)
     worker.start()
@@ -373,6 +385,7 @@ def run_combined(
         worker.join(timeout=20)
 
     # Final atomic flush on graceful shutdown
+    live_store.flush(force=True)
     live_paths, crowd_paths, report = _flush_checkpoint("final_flush")
 
     logger.info("Raw live JSONL      -> %s (%d msgs)", live_raw_jsonl, len(live_events))

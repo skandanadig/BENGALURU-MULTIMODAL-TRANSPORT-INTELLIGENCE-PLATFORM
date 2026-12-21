@@ -13,6 +13,7 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException
 
 from config import PROCESSED_DIR
+from live_state import read_live_state
 
 app = FastAPI(
     title="Bengaluru Multimodal Transport Intelligence API",
@@ -93,13 +94,44 @@ def _crowding_freshness_label(observed_at: Any) -> str:
 
 @app.get("/api/health")
 def health() -> dict[str, Any]:
+    state = read_live_state()
     report = _load_latest_report()
     lc = report.get("socket_lifecycle", {})
     live = report.get("live_telemetry", {})
     crowd = report.get("crowding", {})
+
+    if state:
+        meta = state.get("meta", {})
+        hb = meta.get("collector_heartbeat_at")
+        hb_age_s = None
+        if hb:
+            try:
+                hb_age_s = (datetime.now(timezone.utc) - pd.to_datetime(hb, utc=True)).total_seconds()
+            except Exception:
+                hb_age_s = None
+        collector_status = "live_heartbeat_recent" if (hb_age_s is not None and hb_age_s <= 15) else "stale_heartbeat"
+        return {
+            "api_status": "ok",
+            "collector_process_status": collector_status,
+            "data_source": "live_state.json",
+            "data_available": True,
+            "latest_run_tag": meta.get("run_tag"),
+            "collector_heartbeat_at": hb,
+            "last_telemetry_timestamp": meta.get("last_telemetry_timestamp"),
+            "last_crowding_response_timestamp": meta.get("last_crowding_response_timestamp"),
+            "last_successful_checkpoint": lc.get("last_successful_checkpoint"),
+            "last_crowding_freshness": _crowding_freshness_label(meta.get("last_crowding_response_timestamp")),
+            "active_vehicle_count": len(state.get("vehicles", [])),
+            "subscribed_route_count": meta.get("subscribed_route_count", 0),
+            "reconnect_count": meta.get("reconnect_count", 0),
+            "api_failure_count": meta.get("api_failure_count", 0),
+            "out_of_order_rejected": meta.get("out_of_order_rejected", 0),
+        }
+
     return {
         "api_status": "ok",
         "collector_process_status": "unknown_file_based_api",
+        "data_source": "parquet_fallback",
         "data_available": bool(report),
         "latest_run_tag": report.get("run_tag"),
         "report_generated_at": report.get("generated_at_utc"),
@@ -116,6 +148,28 @@ def health() -> dict[str, Any]:
 
 @app.get("/api/vehicles")
 def list_vehicles() -> dict[str, Any]:
+    state = read_live_state()
+    if state and state.get("vehicles"):
+        vehicles = []
+        for row in state["vehicles"]:
+            recv = row.get("received_at")
+            tel_ts = row.get("telemetry_timestamp")
+            vehicles.append({
+                "vehicle_number": row.get("vehicle_number"),
+                "latitude": row.get("latitude"),
+                "longitude": row.get("longitude"),
+                "bearing": row.get("bearing"),
+                "eta_seconds": row.get("eta_seconds"),
+                "is_halted": row.get("is_halted"),
+                "subscribed_route_id": row.get("subscribed_route_id"),
+                "route_association_source": row.get("route_association_source", "socket_subscription_only"),
+                "next_stop_id": row.get("next_stop_id"),
+                "telemetry_timestamp": tel_ts,
+                "received_at": recv,
+                "freshness": _freshness_label(recv, tel_ts),
+            })
+        return {"source_file": "data/processed/live_state.json", "count": len(vehicles), "vehicles": vehicles}
+
     df, path = _load_latest_live_df()
     if df.empty:
         return {"source_file": None, "count": 0, "vehicles": []}

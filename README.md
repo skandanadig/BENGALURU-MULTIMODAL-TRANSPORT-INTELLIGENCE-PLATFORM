@@ -28,6 +28,8 @@ This repository currently implements and verifies the **BMTC data engineering an
 
 ---
 
+- **Latest validation checkpoint:** See [CHECKPOINT.md](CHECKPOINT.md) for the full 8-route pilot validation table, live capture metrics, and known anomalies.
+
 ## 1. Project Overview
 
 Urban transit analysis requires separating **slowly changing network topology** (routes, stops, sequences, geometries, timetables) from **high-frequency operational observations** (vehicle positions, ETAs, halted state, crowding levels). This project treats BMTC data collection as a data engineering pipeline first:
@@ -450,7 +452,8 @@ bmtc_crowding/
     ├── extract_routes.py                    # Dataset 1 & route-stop sequence extractor
     ├── extract_timetables.py                # Dataset 3 versioned sync (smoke-tested)
     ├── api.py                               # Lightweight localhost FastAPI backend
-    ├── dashboard.py                         # NiceGUI dark-themed BMTC Live Monitor (Leaflet)
+    ├── dashboard.py                         # NiceGUI dark-themed BMTC Live Monitor (paused)
+    ├── live_state.py                        # Atomic cross-process live_state.json store
     ├── collect_crowding.py                  # Dataset 5 crowding collector (retry/backoff + raw JSONL)
     ├── collect_combined.py                  # Decoupled continuous live + crowding collector
     ├── collect_live_socket.py               # Dataset 4 Socket.IO streamer + reconnect logging

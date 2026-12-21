@@ -17,7 +17,7 @@ Long-term vision: combine BMTC buses, Namma Metro, and potentially Namma Yatri i
 | Dataset 1b: Route-stop sequence | ✅ Done | `route_stops.parquet` (272,040 rows, 6 cols; 99.94% `stop_id` match) |
 | Dataset 2: Stop master | ✅ Done | `stops.parquet` (10,449 rows, 13 cols) |
 | Dataset 3: Timetable sync | 🟡 Partial | Smoke-tested 50 / 8,870 routes (`route_details_sync.parquet`) |
-| Dataset 4: Live bus tracking (Socket.IO) | 🟢 Pipeline Ready | Raw capture verified (44 msgs, 73 obs, 38 unique buses); parser & partitioned Parquet writer tested on saved capture. Continuous live run pending. |
+| Dataset 4: Live bus tracking (Socket.IO) | ✅ End-to-End Verified | 10-min live capture: 1,225 msgs (8 snapshots, 1,217 incremental), 1,245 obs, 37 unique buses, 0 invalid/dups/missing ts. Reconnect resubscription not yet fault-tested. |
 | Dataset 5: Crowd-density observations | 🟡 Partial | Smoke-tested 5 sample buses via `POST /seat/availability` |
 
 ---
@@ -41,7 +41,8 @@ bmtc_crowding/
     ├── raw/
     │   ├── routes_raw.json                 # ~130.2 MB full route directory cache
     │   ├── stops_raw.json                  # ~3.8 MB full stop catalogue cache
-    │   └── socket_capture_20261221T162640Z.json  # 15s live test capture (44 events)
+    │   ├── socket_capture_20261221T162640Z.json  # 15s live test capture (44 events)
+    │   └── live_raw_20261221T164414Z.jsonl       # 10-min live raw capture (1,225 events)
     └── processed/
         ├── routes.parquet                  # 8,870 rows
         ├── route_stops.parquet             # 272,040 rows
@@ -51,7 +52,8 @@ bmtc_crowding/
         ├── live_positions_validation_20261221T162640Z.json
         └── live_positions/
             └── date=2026-12-21/
-                └── live_positions_20261221T162640Z.parquet  # 73 normalized obs
+                ├── live_positions_20261221T162640Z.parquet  # 73 normalized obs (15s)
+                └── live_positions_20261221T164414Z.parquet  # 1,245 normalized obs (10m)
 ```
 
 ---
@@ -136,9 +138,11 @@ Using the project virtual environment (`.venv`):
 - **2026-12-21** — Smoke-tested timetable sync (50 routes) and crowding API (5 sample buses).
 - **2026-12-21** — Built `src/parse_live_telemetry.py` and updated `src/collect_live_socket.py` to preserve unmodified raw JSONL, parse both snapshot and incremental double-encoded messages, deduplicate, validate, and save date-partitioned Parquet (`data/processed/live_positions/date=YYYY-MM-DD/`). Tested against the saved 44-message capture: **8 snapshots, 36 incremental, 0 invalid, 73 observations, 38 unique vehicles, 0 invalid coordinates, 0 missing timestamps, 0 duplicates**.
 
+- **2026-12-21** — Completed 10-minute end-to-end live capture via `src/collect_live_socket.py` across 8 routes: **1,225 messages (8 snapshots, 1,217 incremental, 0 invalid), 1,245 normalized observations, 37 unique vehicles, 0 duplicates, 0 invalid coordinates, 0 missing timestamps**. Median receive latency was `12.3s` (min `0.4s`); one stale snapshot vehicle record (`2026-11-03`) confirmed the importance of preserving `telemetry_timestamp` separately from `received_at`.
+
 ### Implemented vs Verified Against Real Streaming Data
-- **Verified against real streaming data:** Socket.IO Engine.IO 3 connection, 8-route subscription, 44-message raw capture (`socket_capture_20261221T162640Z.json`), and full offline parsing/validation of both snapshot and incremental message formats into partitioned Parquet.
-- **Implemented (not yet verified in a new live session):** Reconnect resubscription, append-only `live_raw_<ts>.jsonl` writing during live streaming, and automatic end-of-session Parquet export in the updated `src/collect_live_socket.py`.
+- **Verified against real streaming data:** Socket.IO Engine.IO 3 connection, 8-route subscription, append-only raw JSONL writing (`live_raw_20261221T164414Z.jsonl`, 484 KB), online parsing of both snapshot and incremental formats, deduplication, validation, clean exit, and end-of-session date-partitioned Parquet export (`live_positions_20261221T164414Z.parquet`, 69 KB).
+- **Implemented (not yet fault-tested):** Automatic reconnect and resubscription on network drops in `src/collect_live_socket.py` (no drop occurred during the 10-minute run).
 
 ---
 

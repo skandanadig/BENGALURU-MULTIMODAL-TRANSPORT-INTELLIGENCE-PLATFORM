@@ -65,8 +65,9 @@ Urban transit analysis requires separating **slowly changing network topology** 
 | Dataset 5: Crowding observations (`crowding_observations`) | Tested and verified | Enhanced with retry/backoff, raw JSONL, date-partitioned Parquet; verified 58 observations across 29/29 live buses in 2-min integrated run |
 | Continuous live + crowding collector (`collect_combined.py`) | Tested and verified | Decoupled Socket.IO + crowding worker thread verified for 2 min with controlled reconnect (8/8 routes resubscribed, 0 failed batches) |
 | PostgreSQL / PostGIS & Redis | Planned | Not yet deployed |
+| FastAPI backend (`src/api.py`) | Implemented & tested | Localhost read-only REST API over latest Parquet + validation reports (`health`, `vehicles`, `crowding`, `vehicles/{vNo}`, `metrics`) |
 | Namma Metro & OpenStreetMap ingestion | Planned | Not yet implemented |
-| FastAPI backend, OTP routing, React/MapLibre UI | Planned | Not yet implemented |
+| React/MapLibre UI & OTP routing | Planned | Not yet implemented |
 
 ---
 
@@ -448,6 +449,7 @@ bmtc_crowding/
     ├── extract_stops.py                     # Dataset 2 extractor
     ├── extract_routes.py                    # Dataset 1 & route-stop sequence extractor
     ├── extract_timetables.py                # Dataset 3 versioned sync (smoke-tested)
+    ├── api.py                               # Lightweight localhost FastAPI backend
     ├── collect_crowding.py                  # Dataset 5 crowding collector (retry/backoff + raw JSONL)
     ├── collect_combined.py                  # Decoupled continuous live + crowding collector
     ├── collect_live_socket.py               # Dataset 4 Socket.IO streamer + reconnect logging
@@ -517,9 +519,22 @@ pip install requests pandas pyarrow tqdm python-dotenv "python-socketio[client]<
 # 7. Query crowding observations for specific vehicle numbers
 .venv/bin/python src/collect_crowding.py --vehicles KA51AJ8574 KA57F6200
 
-# 8. Run combined live telemetry + crowding collector (use --duration 0 for continuous until Ctrl+C)
-.venv/bin/python src/collect_combined.py --duration 120 --poll-interval 25 --min-vehicle-interval 45
+# 8. Run combined live telemetry + crowding collector with atomic 5-min checkpoints (use --duration 0 for continuous until Ctrl+C)
+.venv/bin/python src/collect_combined.py --duration 720 --checkpoint-interval 300 --poll-interval 30 --min-vehicle-interval 60
+
+# 9. Start the localhost FastAPI backend
+.venv/bin/uvicorn src.api:app --host 127.0.0.1 --port 8000
 ```
+
+### FastAPI Endpoints (Localhost Only)
+
+| Endpoint | Description |
+| --- | --- |
+| `GET /api/health` | Collector status, latest telemetry & crowding timestamps, last checkpoint, active vehicle count, route count, reconnect & failure counts |
+| `GET /api/vehicles` | Latest position per vehicle with coordinates, bearing, ETA, `subscribed_route_id`, timestamps, and freshness label (`fresh`/`delayed`/`stale`) |
+| `GET /api/crowding` | Latest crowding observation per vehicle with raw status code, mapped status, and request/response timestamps |
+| `GET /api/vehicles/{vehicle_number}` | Combined latest position + crowding details for one vehicle (`404` if not found) |
+| `GET /api/metrics` | Latest validation report metrics, Socket.IO lifecycle stats, and crowding status distribution |
 
 ---
 

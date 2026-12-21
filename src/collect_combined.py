@@ -96,12 +96,43 @@ def _build_validation_report(
     }
 
 
+def _atomic_write_json(path: Path, data: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    tmp.replace(path)
+
+
+def _atomic_save_parquet_partitions(
+    df: pd.DataFrame,
+    out_root: Path,
+    date_col: str,
+    prefix: str,
+    run_tag: str,
+) -> list[Path]:
+    """Atomically write date-partitioned Parquet via temp file + rename."""
+    if df.empty:
+        return []
+    dates = pd.to_datetime(df[date_col], utc=True, errors="coerce").dt.strftime("%Y-%m-%d").fillna("unknown")
+    written: list[Path] = []
+    for date_str, group in df.groupby(dates):
+        part_dir = out_root / f"date={date_str}"
+        part_dir.mkdir(parents=True, exist_ok=True)
+        out_path = part_dir / f"{prefix}_{run_tag}.parquet"
+        tmp_path = out_path.with_suffix(".parquet.tmp")
+        group.to_parquet(tmp_path, index=False)
+        tmp_path.replace(out_path)
+        written.append(out_path)
+    return written
+
+
 def run_combined(
     route_ids: list[str],
     *,
     duration_s: int = 120,
     poll_interval_s: int = 30,
     min_vehicle_interval_s: int = 60,
+    checkpoint_interval_s: int = 300,
     batch_size: int = 50,
     test_drop_after_s: int = 0,
     crowding_endpoint: Optional[str] = None,
@@ -140,7 +171,62 @@ def run_combined(
         "messages_before_drop": 0,
         "messages_after_reconnect": 0,
         "reconnected_once": False,
+        "subscribed_route_count": len(route_ids),
+        "checkpoints_written": 0,
+        "last_successful_checkpoint": None,
+        "last_telemetry_timestamp": None,
+        "last_crowding_response_timestamp": None,
     }
+
+    report_path = PROCESSED_DIR / f"validation_report_{run_tag}.json"
+
+    def _flush_checkpoint(label: str = "checkpoint") -> tuple[list[Path], list[Path], dict[str, Any]]:
+        with state_lock:
+            events_snap = list(live_events)
+            crowding_snap = list(crowding_rows)
+            c_stats_snap = dict(crowding_stats)
+            lc_snap = dict(lifecycle)
+
+        live_df, live_report = parse_events(events_snap)
+        live_paths = _atomic_save_parquet_partitions(
+            live_df, PROCESSED_DIR / "live_positions", "received_at", "live_positions", run_tag
+        )
+        c_df = (
+            pd.DataFrame(crowding_snap, columns=CROWDING_COLUMNS)
+            .drop_duplicates(subset=["vehicle_number", "observed_at", "source"], keep="first")
+            .reset_index(drop=True)
+            if crowding_snap
+            else pd.DataFrame(columns=CROWDING_COLUMNS)
+        )
+        crowd_paths = _atomic_save_parquet_partitions(
+            c_df, PROCESSED_DIR / "crowding_observations", "observed_at", "crowding_observations", run_tag
+        )
+
+        now_iso = datetime.now(timezone.utc).isoformat()
+        with state_lock:
+            lifecycle["checkpoints_written"] += 1
+            lifecycle["last_successful_checkpoint"] = now_iso
+            lc_snap["checkpoints_written"] = lifecycle["checkpoints_written"]
+            lc_snap["last_successful_checkpoint"] = now_iso
+
+        rep = _build_validation_report(
+            run_tag=run_tag,
+            live_df=live_df,
+            live_report=live_report,
+            crowding_rows=crowding_snap,
+            crowding_stats=c_stats_snap,
+            lifecycle=lc_snap,
+        )
+        _atomic_write_json(report_path, rep)
+        logger.info(
+            "EVENT=%s run_tag=%s live_rows=%d crowding_rows=%d checkpoints=%d",
+            label,
+            run_tag,
+            len(live_df),
+            len(c_df),
+            lc_snap["checkpoints_written"],
+        )
+        return live_paths, crowd_paths, rep
 
     def _signal_handler(signum, frame):
         logger.info("Received signal %s, initiating graceful shutdown...", signum)
@@ -191,6 +277,8 @@ def run_combined(
                     crowding_stats["total_retries"] += max(0, stats["attempts"] - 1)
                     crowding_stats["vehicles_with_no_response"] += len(stats.get("missing_vehicles", []))
                     crowding_rows.extend(rows)
+                    if rows:
+                        lifecycle["last_crowding_response_timestamp"] = rows[-1].get("response_timestamp")
                 logger.info("Crowding poll batch: %s", json.dumps(stats))
 
         logger.info("Crowding worker stopped cleanly")
@@ -246,18 +334,26 @@ def run_combined(
                 vno = r.get("vehicle_number")
                 if vno:
                     latest_vehicles[vno] = now
+                ts_val = r.get("telemetry_timestamp")
+                if ts_val:
+                    lifecycle["last_telemetry_timestamp"] = ts_val
 
     worker = threading.Thread(target=crowding_worker, daemon=True)
     worker.start()
 
     start_time = time.time()
+    last_ckpt = start_time
     dropped = False
     try:
         sio.connect(base_url, socketio_path=socketio_path, transports=["websocket", "polling"])
         while not stop_event.is_set():
-            elapsed = time.time() - start_time
+            now_t = time.time()
+            elapsed = now_t - start_time
             if duration_s > 0 and elapsed >= duration_s:
                 break
+            if checkpoint_interval_s > 0 and (now_t - last_ckpt) >= checkpoint_interval_s:
+                last_ckpt = now_t
+                _flush_checkpoint("periodic_checkpoint")
             if test_drop_after_s > 0 and not dropped and elapsed >= test_drop_after_s:
                 dropped = True
                 logger.info("EVENT=controlled_drop_trigger after_s=%.1f", elapsed)
@@ -276,22 +372,8 @@ def run_combined(
             sio.disconnect()
         worker.join(timeout=20)
 
-    # Persist normalized Parquet + validation report
-    live_df, live_report = parse_events(live_events)
-    live_paths = save_partitioned_parquet(live_df, run_tag=run_tag)
-    crowd_paths = save_crowding_parquet(crowding_rows, run_tag=run_tag)
-
-    report = _build_validation_report(
-        run_tag=run_tag,
-        live_df=live_df,
-        live_report=live_report,
-        crowding_rows=crowding_rows,
-        crowding_stats=crowding_stats,
-        lifecycle=lifecycle,
-    )
-    report_path = PROCESSED_DIR / f"validation_report_{run_tag}.json"
-    report_path.parent.mkdir(parents=True, exist_ok=True)
-    report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    # Final atomic flush on graceful shutdown
+    live_paths, crowd_paths, report = _flush_checkpoint("final_flush")
 
     logger.info("Raw live JSONL      -> %s (%d msgs)", live_raw_jsonl, len(live_events))
     logger.info("Raw crowding JSONL  -> %s", crowding_raw_jsonl)
@@ -313,6 +395,7 @@ if __name__ == "__main__":
     parser.add_argument("--duration", type=int, default=120, help="Seconds to run (0 = continuous until Ctrl+C)")
     parser.add_argument("--poll-interval", type=int, default=30, help="Seconds between crowding poll cycles")
     parser.add_argument("--min-vehicle-interval", type=int, default=60, help="Min seconds before re-querying a vehicle")
+    parser.add_argument("--checkpoint-interval", type=int, default=300, help="Seconds between periodic Parquet checkpoints")
     parser.add_argument("--batch-size", type=int, default=50)
     parser.add_argument("--test-drop-after", type=int, default=0, help="Optional controlled WebSocket drop test")
     args = parser.parse_args()
@@ -321,6 +404,7 @@ if __name__ == "__main__":
         duration_s=args.duration,
         poll_interval_s=args.poll_interval,
         min_vehicle_interval_s=args.min_vehicle_interval,
+        checkpoint_interval_s=args.checkpoint_interval,
         batch_size=args.batch_size,
         test_drop_after_s=args.test_drop_after,
     )

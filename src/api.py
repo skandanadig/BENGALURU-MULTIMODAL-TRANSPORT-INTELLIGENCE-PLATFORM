@@ -1,0 +1,222 @@
+"""Lightweight FastAPI backend exposing BMTC Parquet telemetry & crowding data.
+
+Localhost only (no PostgreSQL/PostGIS/Redis/Kafka required at this stage).
+Run with:
+    .venv/bin/uvicorn src.api:app --host 127.0.0.1 --port 8000
+"""
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Optional
+
+import pandas as pd
+from fastapi import FastAPI, HTTPException
+
+from config import PROCESSED_DIR
+
+app = FastAPI(
+    title="Bengaluru Multimodal Transport Intelligence API",
+    version="0.1.0",
+    description="Read-only FastAPI backend over BMTC Parquet telemetry, crowding observations, and validation reports.",
+)
+
+
+def _latest_file(pattern: str, root: Path = PROCESSED_DIR) -> Optional[Path]:
+    files = sorted(root.glob(pattern))
+    return files[-1] if files else None
+
+
+def _load_latest_report() -> dict[str, Any]:
+    path = _latest_file("validation_report_*.json")
+    if not path:
+        return {}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _load_latest_live_df() -> tuple[pd.DataFrame, Optional[Path]]:
+    path = _latest_file("live_positions/date=*/live_positions_*.parquet")
+    if not path:
+        return pd.DataFrame(), None
+    return pd.read_parquet(path), path
+
+
+def _load_latest_crowding_df() -> tuple[pd.DataFrame, Optional[Path]]:
+    path = _latest_file("crowding_observations/date=*/crowding_observations_*.parquet")
+    if not path:
+        return pd.DataFrame(), None
+    return pd.read_parquet(path), path
+
+
+def _freshness_label(received_at: Any, telemetry_ts: Any) -> str:
+    if not received_at or not telemetry_ts:
+        return "unknown"
+    try:
+        r = pd.to_datetime(received_at, utc=True)
+        t = pd.to_datetime(telemetry_ts, utc=True)
+        age_s = (r - t).total_seconds()
+        if age_s < 0:
+            return "future_skew"
+        if age_s <= 60:
+            return "fresh"
+        if age_s <= 300:
+            return "delayed"
+        return "stale"
+    except Exception:
+        return "unknown"
+
+
+def _clean_val(val: Any) -> Any:
+    if val is None or (isinstance(val, float) and pd.isna(val)):
+        return None
+    if hasattr(val, "item"):
+        return val.item()
+    return val
+
+
+@app.get("/api/health")
+def health() -> dict[str, Any]:
+    report = _load_latest_report()
+    lc = report.get("socket_lifecycle", {})
+    live = report.get("live_telemetry", {})
+    crowd = report.get("crowding", {})
+    return {
+        "status": "ok" if report else "no_data",
+        "latest_run_tag": report.get("run_tag"),
+        "report_generated_at": report.get("generated_at_utc"),
+        "last_telemetry_timestamp": lc.get("last_telemetry_timestamp"),
+        "last_crowding_response_timestamp": lc.get("last_crowding_response_timestamp"),
+        "last_successful_checkpoint": lc.get("last_successful_checkpoint"),
+        "active_vehicle_count": live.get("unique_vehicles"),
+        "subscribed_route_count": lc.get("subscribed_route_count", len(lc.get("resubscribed_routes", []))),
+        "reconnect_count": lc.get("reconnects", 0),
+        "api_failure_count": crowd.get("batches_failed", 0),
+    }
+
+
+@app.get("/api/vehicles")
+def list_vehicles() -> dict[str, Any]:
+    df, path = _load_latest_live_df()
+    if df.empty:
+        return {"source_file": None, "count": 0, "vehicles": []}
+
+    df = df.sort_values("received_at")
+    latest = df.groupby("vehicle_number", as_index=False).last()
+    vehicles = []
+    for _, row in latest.iterrows():
+        recv = _clean_val(row.get("received_at"))
+        tel_ts = _clean_val(row.get("telemetry_timestamp"))
+        vehicles.append({
+            "vehicle_number": _clean_val(row.get("vehicle_number")),
+            "latitude": _clean_val(row.get("latitude")),
+            "longitude": _clean_val(row.get("longitude")),
+            "bearing": _clean_val(row.get("bearing")),
+            "eta_seconds": _clean_val(row.get("eta_seconds")),
+            "is_halted": _clean_val(row.get("is_halted")),
+            "subscribed_route_id": _clean_val(row.get("subscribed_route_id")),
+            "next_stop_id": _clean_val(row.get("next_stop_id")),
+            "telemetry_timestamp": tel_ts,
+            "received_at": recv,
+            "freshness": _freshness_label(recv, tel_ts),
+        })
+    return {
+        "source_file": str(path.relative_to(PROCESSED_DIR.parent.parent)) if path else None,
+        "count": len(vehicles),
+        "vehicles": vehicles,
+    }
+
+
+@app.get("/api/crowding")
+def list_crowding() -> dict[str, Any]:
+    df, path = _load_latest_crowding_df()
+    if df.empty:
+        return {"source_file": None, "count": 0, "observations": []}
+
+    df = df.sort_values("observed_at")
+    latest = df.groupby("vehicle_number", as_index=False).last()
+    obs = []
+    for _, row in latest.iterrows():
+        obs.append({
+            "vehicle_number": _clean_val(row.get("vehicle_number")),
+            "crowding_status": _clean_val(row.get("crowding_status")),
+            "crowding_status_raw": _clean_val(row.get("crowding_status_raw")),
+            "observed_at": _clean_val(row.get("observed_at")),
+            "request_timestamp": _clean_val(row.get("request_timestamp")),
+            "response_timestamp": _clean_val(row.get("response_timestamp")),
+            "api_status": _clean_val(row.get("api_status")),
+            "source": _clean_val(row.get("source")),
+        })
+    return {
+        "source_file": str(path.relative_to(PROCESSED_DIR.parent.parent)) if path else None,
+        "count": len(obs),
+        "observations": obs,
+    }
+
+
+@app.get("/api/vehicles/{vehicle_number}")
+def get_vehicle(vehicle_number: str) -> dict[str, Any]:
+    live_df, _ = _load_latest_live_df()
+    crowd_df, _ = _load_latest_crowding_df()
+
+    v_live = live_df[live_df["vehicle_number"] == vehicle_number] if not live_df.empty else pd.DataFrame()
+    v_crowd = crowd_df[crowd_df["vehicle_number"] == vehicle_number] if not crowd_df.empty else pd.DataFrame()
+
+    if v_live.empty and v_crowd.empty:
+        raise HTTPException(status_code=404, detail=f"Vehicle '{vehicle_number}' not found in latest datasets")
+
+    latest_pos = None
+    if not v_live.empty:
+        row = v_live.sort_values("received_at").iloc[-1]
+        recv = _clean_val(row.get("received_at"))
+        tel_ts = _clean_val(row.get("telemetry_timestamp"))
+        latest_pos = {
+            "latitude": _clean_val(row.get("latitude")),
+            "longitude": _clean_val(row.get("longitude")),
+            "bearing": _clean_val(row.get("bearing")),
+            "eta_seconds": _clean_val(row.get("eta_seconds")),
+            "is_halted": _clean_val(row.get("is_halted")),
+            "subscribed_route_id": _clean_val(row.get("subscribed_route_id")),
+            "next_stop_id": _clean_val(row.get("next_stop_id")),
+            "previous_stop_id": _clean_val(row.get("previous_stop_id")),
+            "terminal_stop_id": _clean_val(row.get("terminal_stop_id")),
+            "telemetry_timestamp": tel_ts,
+            "received_at": recv,
+            "freshness": _freshness_label(recv, tel_ts),
+        }
+
+    latest_crowd = None
+    if not v_crowd.empty:
+        crow = v_crowd.sort_values("observed_at").iloc[-1]
+        latest_crowd = {
+            "crowding_status": _clean_val(crow.get("crowding_status")),
+            "crowding_status_raw": _clean_val(crow.get("crowding_status_raw")),
+            "observed_at": _clean_val(crow.get("observed_at")),
+            "request_timestamp": _clean_val(crow.get("request_timestamp")),
+            "response_timestamp": _clean_val(crow.get("response_timestamp")),
+            "api_status": _clean_val(crow.get("api_status")),
+        }
+
+    return {
+        "vehicle_number": vehicle_number,
+        "latest_position": latest_pos,
+        "latest_crowding": latest_crowd,
+    }
+
+
+@app.get("/api/metrics")
+def get_metrics() -> dict[str, Any]:
+    report = _load_latest_report()
+    crowd_df, _ = _load_latest_crowding_df()
+    dist = (
+        crowd_df["crowding_status"].value_counts().to_dict()
+        if not crowd_df.empty and "crowding_status" in crowd_df.columns
+        else {}
+    )
+    return {
+        "latest_run_tag": report.get("run_tag"),
+        "live_telemetry": report.get("live_telemetry", {}),
+        "crowding": report.get("crowding", {}),
+        "socket_lifecycle": report.get("socket_lifecycle", {}),
+        "crowding_distribution": dist,
+        "served_at_utc": datetime.now(timezone.utc).isoformat(),
+    }
+

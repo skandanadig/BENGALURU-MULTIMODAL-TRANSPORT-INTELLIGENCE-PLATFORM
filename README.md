@@ -62,8 +62,8 @@ Urban transit analysis requires separating **slowly changing network topology** 
 | Dataset 2: Stop master (`stops.parquet`) | Tested and verified | 10,449 stops, 13 columns (`stops_raw.json` 3.78 MB) |
 | Dataset 3: Timetable sync (`route_details_sync.parquet`) | Partially implemented | Smoke-tested 50 of 8,870 routes via `POST /routedetails` |
 | Dataset 4: Live Socket.IO ingestion (`collect_live_socket.py`, `parse_live_telemetry.py`) | Tested and verified | 10-minute live capture (1,225 msgs, 1,245 obs, 37 unique buses) + controlled reconnect test (8/8 routes resubscribed, 30 overlap duplicates cleanly deduplicated) |
-| Dataset 5: Crowding observations (`crowding_observations.parquet`) | Partially implemented | Smoke-tested 5 sample vehicle numbers once via `POST /seat/availability` |
-| Continuous live + crowding collector | Planned | Not yet implemented |
+| Dataset 5: Crowding observations (`crowding_observations`) | Tested and verified | Enhanced with retry/backoff, raw JSONL, date-partitioned Parquet; verified 58 observations across 29/29 live buses in 2-min integrated run |
+| Continuous live + crowding collector (`collect_combined.py`) | Tested and verified | Decoupled Socket.IO + crowding worker thread verified for 2 min with controlled reconnect (8/8 routes resubscribed, 0 failed batches) |
 | PostgreSQL / PostGIS & Redis | Planned | Not yet deployed |
 | Namma Metro & OpenStreetMap ingestion | Planned | Not yet implemented |
 | FastAPI backend, OTP routing, React/MapLibre UI | Planned | Not yet implemented |
@@ -448,7 +448,8 @@ bmtc_crowding/
     ├── extract_stops.py                     # Dataset 2 extractor
     ├── extract_routes.py                    # Dataset 1 & route-stop sequence extractor
     ├── extract_timetables.py                # Dataset 3 versioned sync (smoke-tested)
-    ├── collect_crowding.py                  # Dataset 5 crowding collector (smoke-tested)
+    ├── collect_crowding.py                  # Dataset 5 crowding collector (retry/backoff + raw JSONL)
+    ├── collect_combined.py                  # Decoupled continuous live + crowding collector
     ├── collect_live_socket.py               # Dataset 4 Socket.IO streamer + reconnect logging
     └── parse_live_telemetry.py              # Double-encoded JSON parser, normalizer & validator
 ```
@@ -515,6 +516,9 @@ pip install requests pandas pyarrow tqdm python-dotenv "python-socketio[client]<
 
 # 7. Query crowding observations for specific vehicle numbers
 .venv/bin/python src/collect_crowding.py --vehicles KA51AJ8574 KA57F6200
+
+# 8. Run combined live telemetry + crowding collector (use --duration 0 for continuous until Ctrl+C)
+.venv/bin/python src/collect_combined.py --duration 120 --poll-interval 25 --min-vehicle-interval 45
 ```
 
 ---
@@ -528,6 +532,12 @@ pip install requests pandas pyarrow tqdm python-dotenv "python-socketio[client]<
 | Initial capture (`socket_capture_20261221T162640Z.json`) | 15s | 44 (8 / 36 / 0) | 73 | 0 | 38 | 0 | 0 |
 | End-to-end live (`live_raw_20261221T164414Z.jsonl`) | 10m | 1,225 (8 / 1,217 / 0) | 1,245 | 0 | 37 | 0 | 0 |
 | Controlled reconnect (`live_raw_20261221T165903Z.jsonl`) | 35s | 78 (16 / 62 / 0) | 125 | 30 | 33 | 0 | 0 |
+| Combined live + crowding (`20261221T172421Z`) | 2m | 197 (16 / 181 / 0) | 238 | 26 | 29 | 0 | 0 |
+
+In the 2-minute combined run (`validation_report_20261221T172421Z.json`):
+- **Live freshness:** `207` fresh (0–60s), `2` delayed (60–300s), `3` stale (>300s).
+- **Crowding:** `2` batches sent, `0` failed, `58` observations covering all `29/29` live vehicles (`30` `seats_available`, `4` `standing_only`, `24` `unknown`).
+- **Reconnect:** `1` controlled drop, `1` reconnect, `8/8` routes resubscribed, `70` msgs before drop, `127` msgs after reconnect.
 
 ### Additional Quality Findings
 - **Referential integrity:** `99.94%` of `route_stops.stop_id` values exist in `stops.parquet`.

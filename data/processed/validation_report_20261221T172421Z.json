@@ -1,0 +1,61 @@
+{
+  "run_tag": "20261221T172421Z",
+  "generated_at_utc": "2026-12-21T17:26:21.805620+00:00",
+  "socket_lifecycle": {
+    "connections": 2,
+    "reconnects": 1,
+    "disconnects": 1,
+    "resubscribed_routes": [
+      "WflFF29b",
+      "grfO68xv",
+      "zgEhXER9",
+      "9LafiQjd",
+      "O8oSF0Jc",
+      "5TOdeIPI",
+      "ksAQXR3Z",
+      "rbNeosYb"
+    ],
+    "failed_subscriptions": [],
+    "messages_before_drop": 70,
+    "messages_after_reconnect": 127,
+    "reconnected_once": true
+  },
+  "live_telemetry": {
+    "total_messages_received": 197,
+    "snapshot_messages": 16,
+    "incremental_messages": 181,
+    "invalid_messages": 0,
+    "total_parsed_observations": 238,
+    "duplicate_records": 26,
+    "observations_after_dedup": 212,
+    "unique_vehicles": 29,
+    "invalid_coordinates": 0,
+    "missing_timestamps": 0,
+    "missing_vehicle_numbers": 0,
+    "missing_route_associations": 0,
+    "freshness_counts": {
+      "fresh": 207,
+      "delayed": 2,
+      "stale": 3,
+      "future_skew": 0,
+      "missing": 0
+    },
+    "freshness_thresholds_s": {
+      "fresh": "0-60",
+      "delayed": "60-300",
+      "stale": ">300"
+    }
+  },
+  "crowding": {
+    "total_observations": 58,
+    "unique_vehicles": 29,
+    "unknown_statuses": 24,
+    "duplicate_observations": 0,
+    "missing_vehicle_numbers": 0,
+    "missing_timestamps": 0,
+    "batches_sent": 2,
+    "batches_failed": 0,
+    "total_retries": 0,
+    "vehicles_with_no_response": 0
+  }
+}

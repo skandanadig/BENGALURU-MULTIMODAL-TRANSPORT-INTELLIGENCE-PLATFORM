@@ -73,6 +73,24 @@ def _clean_val(val: Any) -> Any:
     return val
 
 
+def _crowding_freshness_label(observed_at: Any) -> str:
+    """Evaluate crowding freshness independently against current UTC time."""
+    if not observed_at:
+        return "unknown"
+    try:
+        obs = pd.to_datetime(observed_at, utc=True)
+        age_s = (datetime.now(timezone.utc) - obs).total_seconds()
+        if age_s < 0:
+            return "future_skew"
+        if age_s <= 60:
+            return "fresh"
+        if age_s <= 300:
+            return "delayed"
+        return "stale"
+    except Exception:
+        return "unknown"
+
+
 @app.get("/api/health")
 def health() -> dict[str, Any]:
     report = _load_latest_report()
@@ -80,12 +98,15 @@ def health() -> dict[str, Any]:
     live = report.get("live_telemetry", {})
     crowd = report.get("crowding", {})
     return {
-        "status": "ok" if report else "no_data",
+        "api_status": "ok",
+        "collector_process_status": "unknown_file_based_api",
+        "data_available": bool(report),
         "latest_run_tag": report.get("run_tag"),
         "report_generated_at": report.get("generated_at_utc"),
         "last_telemetry_timestamp": lc.get("last_telemetry_timestamp"),
         "last_crowding_response_timestamp": lc.get("last_crowding_response_timestamp"),
         "last_successful_checkpoint": lc.get("last_successful_checkpoint"),
+        "last_crowding_freshness": _crowding_freshness_label(lc.get("last_crowding_response_timestamp")),
         "active_vehicle_count": live.get("unique_vehicles"),
         "subscribed_route_count": lc.get("subscribed_route_count", len(lc.get("resubscribed_routes", []))),
         "reconnect_count": lc.get("reconnects", 0),
@@ -140,6 +161,7 @@ def list_crowding() -> dict[str, Any]:
             "crowding_status": _clean_val(row.get("crowding_status")),
             "crowding_status_raw": _clean_val(row.get("crowding_status_raw")),
             "observed_at": _clean_val(row.get("observed_at")),
+            "crowding_freshness": _crowding_freshness_label(_clean_val(row.get("observed_at"))),
             "request_timestamp": _clean_val(row.get("request_timestamp")),
             "response_timestamp": _clean_val(row.get("response_timestamp")),
             "api_status": _clean_val(row.get("api_status")),
@@ -190,6 +212,7 @@ def get_vehicle(vehicle_number: str) -> dict[str, Any]:
             "crowding_status": _clean_val(crow.get("crowding_status")),
             "crowding_status_raw": _clean_val(crow.get("crowding_status_raw")),
             "observed_at": _clean_val(crow.get("observed_at")),
+            "crowding_freshness": _crowding_freshness_label(_clean_val(crow.get("observed_at"))),
             "request_timestamp": _clean_val(crow.get("request_timestamp")),
             "response_timestamp": _clean_val(crow.get("response_timestamp")),
             "api_status": _clean_val(crow.get("api_status")),
@@ -219,4 +242,15 @@ def get_metrics() -> dict[str, Any]:
         "crowding_distribution": dist,
         "served_at_utc": datetime.now(timezone.utc).isoformat(),
     }
+
+
+# Register NiceGUI live monitoring dashboard on the same FastAPI app
+try:
+    from dashboard import register_dashboard
+
+    register_dashboard(app)
+except Exception as _dash_exc:
+    import logging as _logging
+
+    _logging.getLogger(__name__).warning("NiceGUI dashboard not registered: %s", _dash_exc)
 

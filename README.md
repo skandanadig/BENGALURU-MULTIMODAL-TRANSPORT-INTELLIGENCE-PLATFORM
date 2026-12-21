@@ -450,6 +450,7 @@ bmtc_crowding/
     ├── extract_routes.py                    # Dataset 1 & route-stop sequence extractor
     ├── extract_timetables.py                # Dataset 3 versioned sync (smoke-tested)
     ├── api.py                               # Lightweight localhost FastAPI backend
+    ├── dashboard.py                         # NiceGUI dark-themed BMTC Live Monitor (Leaflet)
     ├── collect_crowding.py                  # Dataset 5 crowding collector (retry/backoff + raw JSONL)
     ├── collect_combined.py                  # Decoupled continuous live + crowding collector
     ├── collect_live_socket.py               # Dataset 4 Socket.IO streamer + reconnect logging
@@ -522,8 +523,10 @@ pip install requests pandas pyarrow tqdm python-dotenv "python-socketio[client]<
 # 8. Run combined live telemetry + crowding collector with atomic 5-min checkpoints (use --duration 0 for continuous until Ctrl+C)
 .venv/bin/python src/collect_combined.py --duration 720 --checkpoint-interval 300 --poll-interval 30 --min-vehicle-interval 60
 
-# 9. Start the localhost FastAPI backend
+# 9. Start the localhost FastAPI backend + NiceGUI Live Monitor dashboard (ONE command)
 .venv/bin/uvicorn src.api:app --host 127.0.0.1 --port 8000
+# Open http://127.0.0.1:8000 in your browser for the dashboard
+# Open http://127.0.0.1:8000/api/health for the REST API
 ```
 
 ### FastAPI Endpoints (Localhost Only)

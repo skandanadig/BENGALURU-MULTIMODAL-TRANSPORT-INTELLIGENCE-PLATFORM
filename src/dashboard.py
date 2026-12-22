@@ -259,11 +259,13 @@ def register_dashboard(app) -> None:
                     kpi_collector = ui.label("—").classes("text-xs font-semibold text-amber-400 mt-1")
                     kpi_source = ui.label("—").classes("kpi-sub font-mono")
 
-            # 5 Clean Tabs
+            # 7 Clean Tabs
             with ui.tabs().classes("w-full text-slate-300 border-b border-slate-800") as tabs:
                 tab_live = ui.tab("Live Vehicle Monitoring")
                 tab_crowd = ui.tab("Crowding Analytics")
                 tab_routes = ui.tab("Route Analytics")
+                tab_metro_conn = ui.tab("Metro Connectivity")
+                tab_hist = ui.tab("Historical Analytics")
                 tab_health = ui.tab("System Health")
                 tab_planner = ui.tab("Journey Planner")
 
@@ -291,12 +293,12 @@ def register_dashboard(app) -> None:
                                     map_style_select = ui.select(
                                         {
                                             "dark": "Dark",
-                                            "light": "Light (Delhi)",
+                                            "light": "Light",
                                             "plain": "Plain",
                                             "terrain": "Color",
                                         },
                                         value="dark",
-                                    ).props("dense outlined dark").classes("w-32")
+                                    ).props("dense outlined dark").classes("w-28")
 
                                     def _apply_map_style() -> None:
                                         filters = {
@@ -620,6 +622,69 @@ def register_dashboard(app) -> None:
                             ui.button("Swap", on_click=_jp_swap).props("dense outline color=grey")
                             ui.button("Plan Journey", on_click=_jp_plan).props("dense color=primary")
                             ui.button("Clear Journey", on_click=_jp_clear_map).props("dense outline color=amber")
+
+                # === F. METRO CONNECTIVITY (Stage 2 UI) ===
+                with ui.tab_panel(tab_metro_conn).classes("p-0 pt-2 gap-4"):
+                    with ui.column().classes("ops-card w-full gap-3"):
+                        with ui.row().classes("w-full justify-between items-center"):
+                            ui.label("BMTC–Metro Proximity Connectivity (300 m / 500 m)").classes("text-sm font-semibold text-slate-200")
+                            mc_btn = ui.button("Load / Refresh Connectivity").props("dense outline color=cyan")
+                        ui.label(
+                            "Straight-line proximity around all 88 Namma Metro stations — not verified pedestrian paths."
+                        ).classes("text-xs text-slate-400")
+                        mc_cols = [
+                            {"name": "station_name", "label": "Metro Station", "field": "station_name", "sortable": True},
+                            {"name": "bmtc_stops_300m", "label": "Stops 300m", "field": "bmtc_stops_300m", "sortable": True},
+                            {"name": "bmtc_stops_500m", "label": "Stops 500m", "field": "bmtc_stops_500m", "sortable": True},
+                            {"name": "distinct_routes_500m", "label": "Routes 500m", "field": "distinct_routes_500m", "sortable": True},
+                            {"name": "observed_vehicles_500m", "label": "Live Buses", "field": "observed_vehicles_500m", "sortable": True},
+                        ]
+                        mc_table = ui.table(columns=mc_cols, rows=[], row_key="station_id", pagination=12).classes("w-full")
+
+                        def _load_mc() -> None:
+                            from network_analytics import compute_metro_connectivity
+                            vehicles_now = backend.list_vehicles().get("vehicles", [])
+                            c_rows = backend.list_crowding().get("observations", [])
+                            c_map = {str(c.get("vehicle_number")): c for c in c_rows if c.get("vehicle_number")}
+                            res = compute_metro_connectivity(vehicles_now, c_map)
+                            mc_table.rows = res.get("stations", [])
+                            mc_table.update()
+
+                        mc_btn.on("click", _load_mc)
+
+                # === G. HISTORICAL ANALYTICS (Stage 4 UI) ===
+                with ui.tab_panel(tab_hist).classes("p-0 pt-2 gap-4"):
+                    with ui.column().classes("ops-card w-full gap-3"):
+                        with ui.row().classes("w-full justify-between items-center"):
+                            ui.label("Historical Descriptive Analytics (Cleaned Parquet)").classes("text-sm font-semibold text-slate-200")
+                            ha_btn = ui.button("Load Historical Summary").props("dense outline color=cyan")
+                        ha_meta = ui.label("Click 'Load Historical Summary' to view cached stats.").classes("text-xs text-slate-400")
+                        ha_chart = ui.echart({
+                            "backgroundColor": "transparent",
+                            "tooltip": {"trigger": "axis"},
+                            "xAxis": {"type": "category", "data": [], "axisLabel": {"color": "#94a3b8"}},
+                            "yAxis": {"type": "value", "axisLabel": {"color": "#94a3b8"}, "splitLine": {"lineStyle": {"color": "#1e293b"}}},
+                            "series": [{"name": "GPS Observations", "type": "bar", "data": [], "itemStyle": {"color": "#38bdf8"}}],
+                        }).classes("w-full").style("height: 280px;")
+
+                        def _load_ha() -> None:
+                            from network_analytics import compute_historical_summary
+                            res = compute_historical_summary()
+                            if res.get("status") != "ok":
+                                ha_meta.set_text(str(res.get("reason", "Unavailable")))
+                                return
+                            ha_meta.set_text(
+                                f"Clean GPS: {res['total_clean_gps_rows']:,} rows  |  "
+                                f"Vehicles: {res['unique_vehicles']}  |  Routes: {res['unique_routes']}  |  "
+                                f"IST Hours: {len(res['ist_hours_present'])}/24  |  "
+                                f"Missing hours: {res['ist_hours_missing']}"
+                            )
+                            hourly = res.get("hourly_gps", [])
+                            ha_chart.options["xAxis"]["data"] = [f"{int(r['hour_ist']):02d}:00" for r in hourly]
+                            ha_chart.options["series"][0]["data"] = [int(r["observations"]) for r in hourly]
+                            ha_chart.update()
+
+                        ha_btn.on("click", _load_ha)
 
         def clear_route_overlay() -> None:
             for layer in route_overlay_layers:

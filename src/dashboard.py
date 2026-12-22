@@ -457,6 +457,93 @@ def register_dashboard(app) -> None:
                             jp_origin_sel.update()
                             jp_dest_sel.update()
 
+                        def _jp_clear_map() -> None:
+                            ui.run_javascript(f"""
+                                (() => {{
+                                    const el = getElement({lmap.id});
+                                    if (!el || !el.map || !el.map._bmtcJourneyGroup) return;
+                                    el.map._bmtcJourneyGroup.clearLayers();
+                                }})();
+                            """)
+
+                        def _jp_show_on_map(alt: dict[str, Any]) -> None:
+                            from planner_api import get_graph
+                            g = get_graph()
+                            line_colors = {
+                                "PURPLE": "#a855f7",
+                                "GREEN": "#22c55e",
+                                "YELLOW": "#eab308",
+                                "PINK": "#ec4899",
+                            }
+                            draw_legs: list[dict[str, Any]] = []
+                            pts: list[list[float]] = []
+
+                            def _node_ll(mode: str, nid: str) -> Optional[list[float]]:
+                                n = g.nodes.get((mode, str(nid)))
+                                return [float(n["lat"]), float(n["lon"])] if n else None
+
+                            for leg in alt.get("legs", []):
+                                kind = leg["kind"]
+                                fm = "METRO" if kind == "METRO" else "BMTC"
+                                tm = "METRO" if kind == "METRO" else "BMTC"
+                                if kind == "WALK":
+                                    p1 = _node_ll("BMTC", leg["from_id"]) or _node_ll("METRO", leg["from_id"])
+                                    p2 = _node_ll("METRO", leg["to_id"]) or _node_ll("BMTC", leg["to_id"])
+                                    if p1 and p2:
+                                        draw_legs.append({"coords": [p1, p2], "color": "#f59e0b", "weight": 4, "dash": "6 6", "label": f"Walk ~{leg.get('distance_m', 0):.0f}m (approx)"})
+                                        pts.extend([p1, p2])
+                                    continue
+                                p1 = _node_ll(fm, leg["from_id"])
+                                p2 = _node_ll(tm, leg["to_id"])
+                                if kind == "BUS":
+                                    rid = str(leg.get("route_id") or "")
+                                    poly = (route_meta.get(rid) or {}).get("polyline_coords") or []
+                                    coords = poly if poly else ([p1, p2] if p1 and p2 else [])
+                                    if coords:
+                                        draw_legs.append({"coords": coords, "color": "#38bdf8", "weight": 5, "dash": "" if poly else "4 4", "label": f"BUS {leg.get('route_name', rid)}"})
+                                        pts.extend([coords[0], coords[-1]])
+                                elif kind == "METRO":
+                                    lid = str(leg.get("line_id") or "").upper()
+                                    color = line_colors.get(lid, "#a855f7")
+                                    if p1 and p2:
+                                        draw_legs.append({"coords": [p1, p2], "color": color, "weight": 5, "dash": "", "label": f"METRO {lid}"})
+                                        pts.extend([p1, p2])
+
+                            orig = alt.get("origin") or {}
+                            dest = alt.get("destination") or {}
+                            o_ll = [float(orig["lat"]), float(orig["lon"])] if orig.get("lat") is not None else None
+                            d_ll = [float(dest["lat"]), float(dest["lon"])] if dest.get("lat") is not None else None
+                            payload = {"legs": draw_legs, "origin": o_ll, "dest": d_ll, "origin_name": orig.get("name", "Origin"), "dest_name": dest.get("name", "Destination"), "bounds": pts}
+                            tabs.value = tab_live
+                            ui.run_javascript(f"""
+                                (() => {{
+                                    const el = getElement({lmap.id});
+                                    if (!el || !el.map) return;
+                                    const map = el.map;
+                                    if (!map._bmtcJourneyGroup) {{
+                                        map._bmtcJourneyGroup = L.layerGroup().addTo(map);
+                                    }}
+                                    const grp = map._bmtcJourneyGroup;
+                                    grp.clearLayers();
+                                    const data = {json.dumps(payload)};
+                                    for (const leg of data.legs) {{
+                                        L.polyline(leg.coords, {{
+                                            color: leg.color, weight: leg.weight, opacity: 0.92,
+                                            dashArray: leg.dash || null
+                                        }}).bindTooltip(leg.label).addTo(grp);
+                                    }}
+                                    if (data.origin) {{
+                                        L.circleMarker(data.origin, {{radius: 9, color: '#ffffff', weight: 2, fillColor: '#22c55e', fillOpacity: 1}}).bindTooltip('Origin: ' + data.origin_name).addTo(grp);
+                                    }}
+                                    if (data.dest) {{
+                                        L.circleMarker(data.dest, {{radius: 9, color: '#ffffff', weight: 2, fillColor: '#ef4444', fillOpacity: 1}}).bindTooltip('Destination: ' + data.dest_name).addTo(grp);
+                                    }}
+                                    if (data.bounds && data.bounds.length >= 2) {{
+                                        map.fitBounds(data.bounds, {{padding: [40, 40]}});
+                                    }}
+                                }})();
+                            """)
+
                         def _jp_plan() -> None:
                             from planner_api import get_graph
                             jp_results.clear()
@@ -483,7 +570,9 @@ def register_dashboard(app) -> None:
                                     with ui.column().classes("ops-card w-full gap-1 border border-slate-700/80"):
                                         with ui.row().classes("w-full justify-between items-center"):
                                             ui.label(f"Option {idx} — {alt.get('strategy', 'route').replace('_', ' ').title()}").classes("text-xs font-semibold text-cyan-400")
-                                            ui.label(f"~{mins:.1f} min  |  {alt['transfers']} transfer(s)  |  wait ~{wait_m:.1f}m  |  walk ~{walk_m:.0f}m").classes("text-xs font-mono text-slate-200")
+                                            with ui.row().classes("items-center gap-3"):
+                                                ui.label(f"~{mins:.1f} min  |  {alt['transfers']} transfer(s)  |  wait ~{wait_m:.1f}m  |  walk ~{walk_m:.0f}m").classes("text-xs font-mono text-slate-200")
+                                                ui.button("Show on Map", on_click=lambda a=alt: _jp_show_on_map(a)).props("dense outline color=cyan size=sm")
                                         for leg in alt["legs"]:
                                             kind = leg["kind"]
                                             label = f"{kind}"
@@ -502,6 +591,7 @@ def register_dashboard(app) -> None:
                             ui.button("Find Stops", on_click=lambda: (_jp_lookup(jp_origin_q.value, jp_origin_sel), _jp_lookup(jp_dest_q.value, jp_dest_sel))).props("dense outline color=cyan")
                             ui.button("Swap", on_click=_jp_swap).props("dense outline color=grey")
                             ui.button("Plan Journey", on_click=_jp_plan).props("dense color=primary")
+                            ui.button("Clear Journey", on_click=_jp_clear_map).props("dense outline color=amber")
 
         def clear_route_overlay() -> None:
             for layer in route_overlay_layers:

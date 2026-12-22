@@ -418,6 +418,18 @@ def analytics_route_detail(route_id: str) -> dict[str, Any]:
         "disclosure": data["disclosure"],
     }
 
+
+@app.get("/api/analytics/metro-connectivity")
+def analytics_metro_connectivity() -> dict[str, Any]:
+    from network_analytics import compute_metro_connectivity
+
+    vehicles = list_vehicles().get("vehicles", [])
+    crowding_rows = list_crowding().get("observations", [])
+    crowding_by_vno = {
+        str(c.get("vehicle_number")): c for c in crowding_rows if c.get("vehicle_number")
+    }
+    return compute_metro_connectivity(vehicles, crowding_by_vno)
+
 # Register NiceGUI live monitoring dashboard on the same FastAPI app
 try:
     from dashboard import register_dashboard

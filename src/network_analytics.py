@@ -125,3 +125,147 @@ def compute_route_aggregations(
         "disclosure": "Zero observed vehicles means no current collector telemetry, not that the route is operationally inactive.",
     }
 
+
+_metro_prox_cache: Optional[list[dict[str, Any]]] = None
+
+
+def _build_metro_proximity_index() -> list[dict[str, Any]]:
+    """Precompute distinct BMTC stops & routes within 300 m and 500 m of each Metro station."""
+    import math
+    import pandas as pd
+    from config import PROCESSED_DIR
+
+    global _metro_prox_cache
+    if _metro_prox_cache is not None:
+        return _metro_prox_cache
+
+    m_path = PROCESSED_DIR / "metro" / "metro_stations.parquet"
+    s_path = PROCESSED_DIR / "stops.parquet"
+    rs_path = PROCESSED_DIR / "route_stops.parquet"
+    if not (m_path.exists() and s_path.exists() and rs_path.exists()):
+        return []
+
+    mdf = pd.read_parquet(m_path)
+    sdf = pd.read_parquet(s_path, columns=["stop_id", "stop_name", "stop_lat", "stop_lon"])
+    rsdf = pd.read_parquet(rs_path, columns=["route_id", "stop_id"])
+
+    stop_to_routes: dict[str, set[str]] = defaultdict(set)
+    for r in rsdf.itertuples(index=False):
+        stop_to_routes[str(r.stop_id)].add(str(r.route_id))
+
+    stops_list = [
+        (str(r.stop_id), str(r.stop_name), float(r.stop_lat), float(r.stop_lon))
+        for r in sdf.dropna(subset=["stop_lat", "stop_lon"]).itertuples(index=False)
+    ]
+
+    def _hav_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+        p1, p2 = math.radians(lat1), math.radians(lat2)
+        dp, dl = math.radians(lat2 - lat1), math.radians(lon2 - lon1)
+        a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+        return 2.0 * 6371000.0 * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
+
+    lat_col = "station_lat" if "station_lat" in mdf.columns else "stop_lat"
+    lon_col = "station_lon" if "station_lon" in mdf.columns else "stop_lon"
+    id_col = "station_id" if "station_id" in mdf.columns else "stop_id"
+    name_col = "station_name" if "station_name" in mdf.columns else "stop_name"
+
+    index: list[dict[str, Any]] = []
+    for row in mdf.to_dict("records"):
+        slat, slon = row.get(lat_col), row.get(lon_col)
+        if slat is None or slon is None or math.isnan(float(slat)) or math.isnan(float(slon)):
+            continue
+        slat, slon = float(slat), float(slon)
+        s300, s500 = set(), set()
+        r300, r500 = set(), set()
+        for b_id, _b_name, b_lat, b_lon in stops_list:
+            if abs(b_lat - slat) > 0.006 or abs(b_lon - slon) > 0.006:
+                continue
+            d = _hav_m(slat, slon, b_lat, b_lon)
+            if d <= 500.0:
+                s500.add(b_id)
+                r500.update(stop_to_routes.get(b_id, set()))
+                if d <= 300.0:
+                    s300.add(b_id)
+                    r300.update(stop_to_routes.get(b_id, set()))
+
+        index.append({
+            "station_id": str(row.get(id_col)),
+            "station_name": str(row.get(name_col)),
+            "lat": slat,
+            "lon": slon,
+            "bmtc_stops_300m": len(s300),
+            "bmtc_stops_500m": len(s500),
+            "distinct_routes_300m": len(r300),
+            "distinct_routes_500m": len(r500),
+            "_route_ids_500m": r500,
+        })
+
+    _metro_prox_cache = index
+    return index
+
+
+def compute_metro_connectivity(
+    vehicles: list[dict[str, Any]],
+    crowding_by_vno: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    index = _build_metro_proximity_index()
+    by_route: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for v in vehicles:
+        rid = v.get("subscribed_route_id")
+        if rid:
+            by_route[str(rid)].append(v)
+
+    stations: list[dict[str, Any]] = []
+    for st in index:
+        rids = st["_route_ids_500m"]
+        obs_vs: list[dict[str, Any]] = []
+        for rid in rids:
+            obs_vs.extend(by_route.get(rid, []))
+
+        seats = standing = over = unknown = 0
+        for v in obs_vs:
+            vno = str(v.get("vehicle_number") or "")
+            cs = str((crowding_by_vno.get(vno) or {}).get("crowding_status") or v.get("crowding_status") or "unknown").lower()
+            if cs == "seats_available":
+                seats += 1
+            elif cs == "standing_only":
+                standing += 1
+            elif cs == "overcrowded":
+                over += 1
+            else:
+                unknown += 1
+
+        stations.append({
+            "station_id": st["station_id"],
+            "station_name": st["station_name"],
+            "lat": st["lat"],
+            "lon": st["lon"],
+            "bmtc_stops_300m": st["bmtc_stops_300m"],
+            "bmtc_stops_500m": st["bmtc_stops_500m"],
+            "distinct_routes_300m": st["distinct_routes_300m"],
+            "distinct_routes_500m": st["distinct_routes_500m"],
+            "observed_vehicles_500m": len(obs_vs),
+            "crowding_500m": {
+                "seats_available": seats,
+                "standing_only": standing,
+                "overcrowded": over,
+                "unknown": unknown,
+            },
+        })
+
+    return {
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "station_count": len(stations),
+        "rankings": {
+            "most_connecting_routes_500m": sorted(stations, key=lambda s: (-s["distinct_routes_500m"], s["station_id"]))[:10],
+            "most_observed_vehicles_500m": sorted(stations, key=lambda s: (-s["observed_vehicles_500m"], s["station_id"]))[:10],
+            "weakest_connectivity_500m": sorted(stations, key=lambda s: (s["distinct_routes_500m"], s["station_id"]))[:10],
+            "most_overcrowded_nearby": sorted(
+                [s for s in stations if s["crowding_500m"]["overcrowded"] > 0],
+                key=lambda s: (-s["crowding_500m"]["overcrowded"], s["station_id"]),
+            )[:10],
+        },
+        "stations": sorted(stations, key=lambda s: (-s["distinct_routes_500m"], s["station_id"])),
+        "disclosure": "Proximity-based straight-line connectivity (300m/500m), not verified pedestrian access or guaranteed frequency.",
+    }
+

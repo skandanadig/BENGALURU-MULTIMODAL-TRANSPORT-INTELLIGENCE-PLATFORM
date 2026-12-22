@@ -1,0 +1,49 @@
+{
+  "source_repo": "https://github.com/Vonter/bmrcl-gtfs",
+  "source_commit": "b5c5a69",
+  "licence": "ODbL-1.0",
+  "extracted_at_utc": "2026-12-22T05:38:17.398956+00:00",
+  "timetable_caveat": "Intermediate stop timings are approximated in upstream GTFS (stop spacing, average dwell time, average speed). Short-loop services may be incomplete.",
+  "counts": {
+    "metro_lines": 4,
+    "physical_stations": 88,
+    "total_gtfs_stop_rows": 505,
+    "line_station_sequence_rows": 182,
+    "interchange_stations": 3,
+    "shape_points": 4641,
+    "distinct_shapes": 21,
+    "raw_transfers": 24,
+    "calendars": 4,
+    "trips_in_source": 4168,
+    "stop_times_in_source": 94510
+  },
+  "validation": {
+    "missing_station_coords": 0,
+    "duplicate_station_ids": 0,
+    "out_of_bounds_stations": 0,
+    "invalid_line_station_ids": 0,
+    "invalid_line_route_ids": 0,
+    "non_contiguous_sequences": [],
+    "invalid_shape_coords": 0
+  },
+  "interchanges": [
+    {
+      "station_id": "JDHP",
+      "station_name": "Jayadeva Hospital",
+      "lines": "PINK,YELLOW",
+      "line_count": 2
+    },
+    {
+      "station_id": "KGWA",
+      "station_name": "Nadaprabhu Kempegowda Station, Majestic",
+      "lines": "GREEN,PURPLE",
+      "line_count": 2
+    },
+    {
+      "station_id": "RVR",
+      "station_name": "Rashtreeya Vidyalaya Road",
+      "lines": "GREEN,YELLOW",
+      "line_count": 2
+    }
+  ]
+}

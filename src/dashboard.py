@@ -831,9 +831,12 @@ def register_dashboard(app) -> None:
             kpi_source.set_text(str(h.get("data_source", "—")))
 
             # Update map markers using a single batched JS diffing call (canvas-backed)
+            # Only draw individual bus markers when layer_select == "vehicles"
             payload: list[list[Any]] = []
             if not bus_toggle.value:
                 map_notice.set_text("Bus layer hidden. Toggle 'Bus' on to show BMTC vehicles/heatmaps.")
+            elif layer_select.value != "vehicles":
+                map_notice.set_text("")
             elif not vehicles:
                 map_notice.set_text("No vehicle positions for the selected filter.")
             else:

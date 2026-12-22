@@ -106,5 +106,6 @@ src/
 
 ## Attribution & Licence
 
+- BMTC API reference and static transit data foundations credited to [`Vonter/open-bmtc-2.0`](https://github.com/Vonter/open-bmtc-2.0).
 - Namma Metro static GTFS data sourced from [`Vonter/bmrcl-gtfs`](https://github.com/Vonter/bmrcl-gtfs) (commit `b5c5a69`), licensed under **ODbL-1.0**.
 - Official Metro timetable records extracted from images published by BMRCL (`bmrc.co.in/metro-timings/`).

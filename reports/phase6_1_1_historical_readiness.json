@@ -1,0 +1,85 @@
+{
+  "generated_at_utc": "2026-12-22T10:37:58.355353+00:00",
+  "gps_files": 16,
+  "crowding_files": 13,
+  "gps_cleaning": {
+    "raw_rows": 533071,
+    "dropped_missing_keys_or_ts": 1,
+    "dropped_invalid_coords": 0,
+    "dropped_stale_ts": 158,
+    "dropped_future_ts": 0,
+    "rows_in_duplicate_groups": 312380,
+    "conflicting_duplicate_keys": 0,
+    "dropped_duplicates": 157571,
+    "dropped_gps_jumps": 26,
+    "clean_rows": 375315,
+    "unique_vehicles": 1087,
+    "unique_routes": 186
+  },
+  "crowding_cleaning": {
+    "raw_rows": 59849,
+    "dropped_missing_keys_or_ts": 0,
+    "rows_in_duplicate_groups": 0,
+    "conflicting_duplicate_keys": 0,
+    "dropped_duplicates": 0,
+    "clean_rows": 59849,
+    "unique_vehicles": 1090,
+    "class_distribution": {
+      "seats_available": 41113,
+      "unknown": 13177,
+      "standing_only": 4872,
+      "overcrowded": 687
+    }
+  },
+  "backward_join": {
+    "total_gps_rows": 375315,
+    "matched_rows": 351767,
+    "unmatched_rows": 23548,
+    "match_ratio": 0.9373,
+    "tolerance_seconds": 180.0,
+    "lag_seconds_median": 47.6,
+    "lag_seconds_p95": 111.0
+  },
+  "coverage": {
+    "ist_hours_present": [
+      0,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      21,
+      22,
+      23
+    ],
+    "ist_hours_missing": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      17,
+      18,
+      19,
+      20
+    ],
+    "weekday_gps_rows": 375315,
+    "weekend_gps_rows": 0,
+    "morning_peak_rows_07_10": 91973,
+    "evening_peak_rows_17_20": 0,
+    "gps_rows_per_day": {
+      "2026-12-21": 2807,
+      "2026-12-22": 372508
+    }
+  },
+  "readiness_summary": {
+    "ready_for_multi_day_collection": true,
+    "recommended_collection_days_before_ml": "7-14 continuous days (including evening peak 17-20 IST and full weekend)"
+  }
+}

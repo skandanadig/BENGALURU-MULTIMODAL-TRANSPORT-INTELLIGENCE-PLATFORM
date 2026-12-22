@@ -269,3 +269,128 @@ def compute_metro_connectivity(
         "disclosure": "Proximity-based straight-line connectivity (300m/500m), not verified pedestrian access or guaranteed frequency.",
     }
 
+
+def compute_shared_corridors(
+    configured_routes: list[str],
+    vehicles: list[dict[str, Any]],
+    top_n: int = 25,
+) -> dict[str, Any]:
+    """Stage 3: Identify consecutive stop-pairs shared by >= 2 configured BMTC routes."""
+    import pandas as pd
+    from config import PROCESSED_DIR
+
+    rs_path = PROCESSED_DIR / "route_stops.parquet"
+    if not rs_path.exists():
+        return {"corridors": [], "disclosure": "route_stops.parquet not found."}
+
+    cfg_set = {str(r) for r in configured_routes}
+    rs = pd.read_parquet(
+        rs_path,
+        columns=["route_id", "stop_sequence", "stop_id", "stop_name", "stop_lat", "stop_lon"],
+    )
+    rs = rs[rs["route_id"].astype(str).isin(cfg_set)].sort_values(["route_id", "stop_sequence"])
+
+    seg_routes: dict[tuple[str, str], set[str]] = defaultdict(set)
+    seg_meta: dict[tuple[str, str], dict[str, Any]] = {}
+    prev_rid = None
+    prev_row = None
+    for row in rs.itertuples(index=False):
+        rid = str(row.route_id)
+        if rid == prev_rid and prev_row is not None:
+            key = (str(prev_row.stop_id), str(row.stop_id))
+            seg_routes[key].add(rid)
+            if key not in seg_meta:
+                seg_meta[key] = {
+                    "from_stop_id": key[0],
+                    "from_stop_name": str(prev_row.stop_name),
+                    "to_stop_id": key[1],
+                    "to_stop_name": str(row.stop_name),
+                }
+        prev_rid = rid
+        prev_row = row
+
+    by_route_cnt: dict[str, int] = defaultdict(int)
+    for v in vehicles:
+        rid = v.get("subscribed_route_id")
+        if rid:
+            by_route_cnt[str(rid)] += 1
+
+    corridors = []
+    for key, rids in seg_routes.items():
+        if len(rids) < 2:
+            continue
+        obs_cnt = sum(by_route_cnt.get(r, 0) for r in rids)
+        corridors.append({
+            **seg_meta[key],
+            "shared_route_count": len(rids),
+            "observed_vehicle_count": obs_cnt,
+            "route_ids": sorted(rids)[:10],
+        })
+
+    corridors.sort(key=lambda c: (-c["shared_route_count"], -c["observed_vehicle_count"]))
+    return {
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "total_shared_segments": len(corridors),
+        "corridors": corridors[:top_n],
+        "disclosure": "Derived from shared consecutive stop IDs across configured routes; no official corridor names inferred.",
+    }
+
+
+_hist_summary_cache: Optional[dict[str, Any]] = None
+
+
+def compute_historical_summary(force_refresh: bool = False) -> dict[str, Any]:
+    """Stage 4: Cached descriptive analytics from cleaned historical Parquet datasets."""
+    import pandas as pd
+    from config import PROCESSED_DIR
+
+    global _hist_summary_cache
+    if _hist_summary_cache is not None and not force_refresh:
+        return _hist_summary_cache
+
+    gps_p = PROCESSED_DIR / "historical_clean" / "gps_clean.parquet"
+    crd_p = PROCESSED_DIR / "historical_clean" / "crowding_clean.parquet"
+    if not gps_p.exists():
+        return {"status": "unavailable", "reason": "Run src/historical_data_pipeline.py first."}
+
+    gdf = pd.read_parquet(gps_p, columns=["date_ist", "hour_ist", "is_weekend", "vehicle_number", "subscribed_route_id"])
+    hourly_gps = (
+        gdf.groupby("hour_ist")
+        .agg(
+            observations=("vehicle_number", "count"),
+            unique_vehicles=("vehicle_number", "nunique"),
+            unique_routes=("subscribed_route_id", "nunique"),
+        )
+        .reset_index()
+        .to_dict("records")
+    )
+    daily_gps = (
+        gdf.groupby("date_ist")
+        .agg(observations=("vehicle_number", "count"), unique_vehicles=("vehicle_number", "nunique"))
+        .reset_index()
+        .to_dict("records")
+    )
+    present_hours = sorted(int(h) for h in gdf["hour_ist"].unique())
+    missing_hours = [h for h in range(24) if h not in present_hours]
+
+    crowding_dist: dict[str, int] = {}
+    if crd_p.exists():
+        cdf = pd.read_parquet(crd_p, columns=["crowding_status", "hour_ist"])
+        crowding_dist = {str(k): int(v) for k, v in cdf["crowding_status"].value_counts(dropna=False).items()}
+
+    _hist_summary_cache = {
+        "status": "ok",
+        "total_clean_gps_rows": int(len(gdf)),
+        "unique_vehicles": int(gdf["vehicle_number"].nunique()),
+        "unique_routes": int(gdf["subscribed_route_id"].nunique()),
+        "weekday_rows": int((~gdf["is_weekend"]).sum()),
+        "weekend_rows": int(gdf["is_weekend"].sum()),
+        "ist_hours_present": present_hours,
+        "ist_hours_missing": missing_hours,
+        "hourly_gps": hourly_gps,
+        "daily_gps": daily_gps,
+        "crowding_distribution": crowding_dist,
+        "disclosure": "Descriptive summary of cleaned historical collection only. Missing hours/weekends are not interpolated.",
+    }
+    return _hist_summary_cache
+

@@ -202,6 +202,24 @@ def list_vehicles() -> dict[str, Any]:
 
 @app.get("/api/crowding")
 def list_crowding() -> dict[str, Any]:
+    state = read_live_state()
+    if state and state.get("crowding"):
+        obs = []
+        for row in state["crowding"]:
+            obs_at = row.get("observed_at")
+            obs.append({
+                "vehicle_number": row.get("vehicle_number"),
+                "crowding_status": row.get("crowding_status") or "unknown",
+                "crowding_status_raw": row.get("crowding_status_raw"),
+                "observed_at": obs_at,
+                "crowding_freshness": _crowding_freshness_label(obs_at),
+                "request_timestamp": row.get("request_timestamp"),
+                "response_timestamp": row.get("response_timestamp"),
+                "api_status": row.get("api_status"),
+                "source": row.get("source"),
+            })
+        return {"source_file": "data/processed/live_state.json", "count": len(obs), "observations": obs}
+
     df, path = _load_latest_crowding_df()
     if df.empty:
         return {"source_file": None, "count": 0, "observations": []}
@@ -230,6 +248,49 @@ def list_crowding() -> dict[str, Any]:
 
 @app.get("/api/vehicles/{vehicle_number}")
 def get_vehicle(vehicle_number: str) -> dict[str, Any]:
+    state = read_live_state()
+    if state:
+        v_match = next((v for v in state.get("vehicles", []) if v.get("vehicle_number") == vehicle_number), None)
+        c_match = next((c for c in state.get("crowding", []) if c.get("vehicle_number") == vehicle_number), None)
+        if v_match or c_match:
+            latest_pos = None
+            if v_match:
+                recv = v_match.get("received_at")
+                tel_ts = v_match.get("telemetry_timestamp")
+                latest_pos = {
+                    "latitude": v_match.get("latitude"),
+                    "longitude": v_match.get("longitude"),
+                    "bearing": v_match.get("bearing"),
+                    "eta_seconds": v_match.get("eta_seconds"),
+                    "is_halted": v_match.get("is_halted"),
+                    "subscribed_route_id": v_match.get("subscribed_route_id"),
+                    "route_association_source": v_match.get("route_association_source", "socket_subscription_only"),
+                    "next_stop_id": v_match.get("next_stop_id"),
+                    "previous_stop_id": v_match.get("previous_stop_id"),
+                    "terminal_stop_id": v_match.get("terminal_stop_id"),
+                    "telemetry_timestamp": tel_ts,
+                    "received_at": recv,
+                    "freshness": _freshness_label(recv, tel_ts),
+                }
+            latest_crowd = None
+            if c_match:
+                obs_at = c_match.get("observed_at")
+                latest_crowd = {
+                    "crowding_status": c_match.get("crowding_status") or "unknown",
+                    "crowding_status_raw": c_match.get("crowding_status_raw"),
+                    "observed_at": obs_at,
+                    "crowding_freshness": _crowding_freshness_label(obs_at),
+                    "request_timestamp": c_match.get("request_timestamp"),
+                    "response_timestamp": c_match.get("response_timestamp"),
+                    "api_status": c_match.get("api_status"),
+                }
+            return {
+                "vehicle_number": vehicle_number,
+                "data_source": "data/processed/live_state.json",
+                "latest_position": latest_pos,
+                "latest_crowding": latest_crowd,
+            }
+
     live_df, _ = _load_latest_live_df()
     crowd_df, _ = _load_latest_crowding_df()
 

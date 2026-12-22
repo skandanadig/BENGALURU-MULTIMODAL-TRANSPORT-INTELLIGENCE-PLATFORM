@@ -315,3 +315,43 @@ def get_metro_timetable(
         "source": "official_bmrcl_timetable_images",
         "records": records,
     }
+
+
+@router.get("/service/current")
+def get_metro_service_current() -> dict[str, Any]:
+    from metro_schedule_engine import get_current_service_context
+
+    return get_current_service_context()
+
+
+@router.get("/service/{line_id}")
+def get_metro_service_line(line_id: str) -> dict[str, Any]:
+    from metro_schedule_engine import get_line_schedule
+
+    lid = line_id.upper()
+    if lid == "PINK":
+        return get_line_schedule("PINK")
+    try:
+        return get_line_schedule(lid)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.get("/service/{line_id}/schedule")
+def get_metro_service_line_at(
+    line_id: str,
+    at: Optional[str] = Query(default=None, description="Optional ISO-8601 timestamp (e.g. 2026-12-22T09:15:00+05:30)"),
+) -> dict[str, Any]:
+    from datetime import datetime
+    from metro_schedule_engine import get_line_schedule
+
+    parsed_dt = None
+    if at:
+        try:
+            parsed_dt = datetime.fromisoformat(at.replace("Z", "+00:00"))
+        except ValueError:
+            raise HTTPException(status_code=400, detail=f"Invalid ISO-8601 timestamp: '{at}'")
+    try:
+        return get_line_schedule(line_id.upper(), at_dt=parsed_dt)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))

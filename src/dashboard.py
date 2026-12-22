@@ -14,6 +14,7 @@ import pandas as pd
 from nicegui import ui
 
 import api as backend
+import geo_analytics as ga
 from config import DATA_DIR, PROCESSED_DIR
 
 CROWDING_COLORS = {
@@ -260,14 +261,27 @@ def register_dashboard(app) -> None:
                 with ui.tab_panel(tab_live).classes("p-0 pt-2 gap-4"):
                     with ui.row().classes("w-full gap-4 items-start no-wrap"):
                         with ui.column().classes("ops-card flex-grow gap-2").style("min-width: 66%"):
-                            with ui.row().classes("w-full items-center justify-between"):
+                            with ui.row().classes("w-full items-center justify-between flex-wrap gap-2"):
                                 ui.label("Bengaluru Live Fleet Map").classes("text-sm font-semibold text-slate-200")
-                                with ui.row().classes("gap-3 text-xs"):
-                                    ui.label("● Seats available").style("color:#22c55e")
-                                    ui.label("● Standing only").style("color:#f59e0b")
+                                with ui.row().classes("items-center gap-2 text-xs"):
+                                    layer_select = ui.select(
+                                        {
+                                            "vehicles": "Vehicles",
+                                            "bus_density": "Bus Density Heatmap",
+                                            "crowding_heatmap": "Crowding Heatmap",
+                                            "route_segments": "Route Segments",
+                                        },
+                                        value="vehicles",
+                                    ).props("dense outlined dark").classes("w-44")
+                                    window_select = ui.select(
+                                        {5: "5 min", 15: "15 min", 30: "30 min", 60: "60 min"},
+                                        value=15,
+                                    ).props("dense outlined dark").classes("w-24")
+                                    include_stale_toggle = ui.switch("Stale", value=False).props("dense dark color=amber")
+                                    ui.label("● Seats").style("color:#22c55e")
+                                    ui.label("● Standing").style("color:#f59e0b")
                                     ui.label("● Overcrowded").style("color:#ef4444")
                                     ui.label("● Unknown").style("color:#64748b")
-                                    ui.label("◌ Stale GPS").style("color:#94a3b8")
                             lmap = ui.leaflet(
                                 center=BENGALURU_CENTER,
                                 zoom=11,
@@ -658,12 +672,32 @@ def register_dashboard(app) -> None:
                 selected_vno["value"] = best_vno
                 render_vehicle_detail(best_vno)
 
+        def refresh_temporal() -> None:
+            th = ga.compute_temporal_heatmap(
+                metric=temporal_metric.value or "overcrowded",
+                top_n_routes=12,
+                route_names=route_names,
+            )
+            temporal_chart.options["xAxis"]["data"] = th["hours"]
+            temporal_chart.options["yAxis"]["data"] = th["routes"]
+            temporal_chart.options["series"][0]["data"] = th["data"]
+            temporal_chart.update()
+            tm = th.get("meta", {})
+            temporal_meta_lbl.set_text(
+                f"Historical cache: {tm.get('total_dedup_observations', 0):,} dedup obs · "
+                f"{tm.get('unique_vehicles', 0)} vehicles · dates={tm.get('dates_ist', [])} · hours_ist={tm.get('hours_ist', [])}"
+            )
+
         lmap.on("map-click", on_map_click)
+        layer_select.on("update:model-value", lambda _: refresh())
+        window_select.on("update:model-value", lambda _: refresh())
+        include_stale_toggle.on("update:model-value", lambda _: refresh())
         route_filter.on("update:model-value", lambda _: refresh())
         search_input.on("update:model-value", lambda _: refresh())
         veh_table.on("rowClick", lambda e: (selected_vno.__setitem__("value", e.args[1].get("vehicle_number")), render_vehicle_detail(selected_vno["value"])))
 
         refresh()
+        refresh_temporal()
         ui.timer(4.0, refresh)
 
     ui.run_with(app, title="Bengaluru Transit Intelligence", dark=True)

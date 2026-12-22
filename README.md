@@ -33,6 +33,8 @@ This repository currently implements and verifies the **BMTC data engineering an
   - [reports/day1_40_route_validation.md](reports/day1_40_route_validation.md) — 40-route morning-peak Stage A/B validation
   - [reports/phase2_geographic_intelligence.md](reports/phase2_geographic_intelligence.md) — heatmaps & temporal analytics validation
   - [reports/phase3_metro_source_audit.md](reports/phase3_metro_source_audit.md) & [reports/phase3_metro_data_validation.md](reports/phase3_metro_data_validation.md) — Namma Metro GTFS audit & validation
+  - [reports/phase3_official_bmrc_timetable_extraction.md](reports/phase3_official_bmrc_timetable_extraction.md) & [reports/phase3_5_schedule_intelligence_completion.md](reports/phase3_5_schedule_intelligence_completion.md) — Official BMRCL timetables & IST schedule engine
+  - [reports/phase4_live_metro_architecture.md](reports/phase4_live_metro_architecture.md) & [reports/phase4b_metro_train_simulation.md](reports/phase4b_metro_train_simulation.md) — Metro live-feed audit & schedule-driven train simulation
 - **Deployment:** Configured via [Dockerfile](Dockerfile) and [start.sh](start.sh) for 24/7 hosting on Render.
 
 ## 1. Project Overview
@@ -74,8 +76,10 @@ Urban transit analysis requires separating **slowly changing network topology** 
 | Geographic intelligence (`src/geo_analytics.py`) | Tested and verified | Bus density grid, crowding heatmap, route-segment crowding, cached IST Hour-of-Day × Route heatmap |
 | FastAPI backend + NiceGUI dashboard (`src/api.py`, `src/dashboard.py`) | Tested and verified | Dark ops map, 4 tabs, clickable route polylines, ECharts heatmaps, 5 read-only REST endpoints |
 | Phase 3: Static Namma Metro layer (`src/extract_metro.py`) | Tested and verified | 4 lines (`PURPLE`, `GREEN`, `YELLOW`, `PINK`), 88 physical stations, 3 interchanges, 4,641 shape points, 0 validation errors |
+| Phase 3.5: Official BMRCL timetable & schedule engine (`src/metro_schedule_engine.py`, `src/metro_api.py`) | Tested and verified | 252 verified official records (9 images; `PINK` deferred `404`), IST service-day detection, active/peak/short-loop lookup |
+| Phase 4B/4C: Schedule-driven Metro train simulation (`src/metro_simulation.py`) | Tested and verified | Deterministic trains on `PURPLE`/`GREEN`/`YELLOW` along GTFS shapes (`35` at `09:15 IST`, `34/34` move over `+60s`), `Trains (Sim)` toggle |
 | 24/7 Docker deployment (`Dockerfile`, `start.sh`) | Ready on Render | Dual-venv container running 40-route collector + FastAPI/NiceGUI on port `8000` |
-| BMTC ↔ Metro walk-transfer routing | Planned | Next milestone |
+| Phase 5: Multimodal BMTC + Metro journey planner | Audited & Planned | `762` walk-transfer edges (≤500 m) connect `88/88` Metro stations to BMTC; state-expanded Dijkstra planned |
 
 ---
 
@@ -576,12 +580,15 @@ In the 2-minute combined run (`validation_report_20261221T172421Z.json`):
 
 ## 15. Roadmap and Milestones
 
-1. **Completed:** BMTC API verification, static route/stop extraction, double-encoded Socket.IO parser, 10-minute live capture, and controlled reconnect/resubscription test.
-2. **Next:** Full timetable sync across all 8,870 routes (`--limit 0`).
-3. **Next:** Integrated live telemetry + periodic `POST /seat/availability` crowding collector.
-4. **Planned:** PostgreSQL/PostGIS ingestion and route-segment crowding aggregation.
-5. **Planned:** Namma Metro and OpenStreetMap integration.
-6. **Planned:** FastAPI backend, OpenTripPlanner evaluation, and React/TypeScript/MapLibre frontend.
+1. **Completed:** BMTC API verification, static route/stop extraction, 40-route morning-peak live + crowding validation (`276` buses, `18,556` obs, `42/42` crowding batches), atomic `live_state.json` IPC.
+2. **Completed:** NiceGUI + Leaflet dark operations dashboard, crowding heatmap, route-segment crowding, and cached IST Hour-of-Day × Route heatmap (`src/geo_analytics.py`).
+3. **Completed:** Phase 3 static Namma Metro data layer (`4` lines, `88` stations, `3` interchanges, `4,641` shape points), Phase 3.5 official BMRCL timetables (`252` records) & IST schedule engine, and Phase 4B/4C schedule-driven Metro train simulation (`Trains (Sim)` toggle).
+4. **Planned — Phase 5 Multimodal Journey Planner:**
+   - **Graph:** `10,449` BMTC stops + `88` Metro stations + **`762`** Haversine ≤ 500 m walk-transfer edges (verified **`88/88`** Metro stations connected to BMTC; `404` edges within 300 m).
+   - **Algorithm:** State-expanded Dijkstra (`heapq`, zero new dependencies) with transfer penalties and active-headway wait estimates from `metro_schedule_engine.py` (`PINK` marked unavailable).
+   - **API (`src/planner_api.py`):** `GET /api/planner/search?q=<name>` and `GET /api/planner/route?origin=<id>&dest=<id>&mode=all|bus|metro&at=<ISO8601>`.
+   - **UI:** Journey Planner tab in `src/dashboard.py` drawing BMTC (cyan), Metro (official line color), and walk transfer (dashed grey) legs on the existing Leaflet map.
+   - **Disclosures:** Straight-line walk approximations (not OSM pedestrian paths), speed-based BMTC estimates, and live crowding limited to the 40 monitored routes.
 
 ---
 

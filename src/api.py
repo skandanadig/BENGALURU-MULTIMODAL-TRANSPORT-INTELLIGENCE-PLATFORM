@@ -12,7 +12,7 @@ from typing import Any, Optional
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 
-from config import PROCESSED_DIR
+from config import DATA_DIR, PROCESSED_DIR
 from live_state import read_live_state
 
 app = FastAPI(
@@ -378,6 +378,45 @@ except Exception as _planner_exc:
     import logging as _logging
 
     _logging.getLogger(__name__).warning("Planner API router not registered: %s", _planner_exc)
+
+
+def _load_configured_route_ids() -> list[str]:
+    for fname in ("pilot_300_routes.json", "pilot_100_routes.json", "pilot_40_routes.json"):
+        p = DATA_DIR / "config" / fname
+        if p.exists():
+            try:
+                return list(json.loads(p.read_text(encoding="utf-8")).get("routes", []))
+            except Exception:
+                continue
+    return []
+
+
+@app.get("/api/analytics/routes")
+def analytics_routes() -> dict[str, Any]:
+    from network_analytics import compute_route_aggregations
+
+    configured = _load_configured_route_ids()
+    vehicles = list_vehicles().get("vehicles", [])
+    crowding_rows = list_crowding().get("observations", [])
+    crowding_by_vno = {
+        str(c.get("vehicle_number")): c for c in crowding_rows if c.get("vehicle_number")
+    }
+    return compute_route_aggregations(configured, vehicles, crowding_by_vno)
+
+
+@app.get("/api/analytics/routes/{route_id}")
+def analytics_route_detail(route_id: str) -> dict[str, Any]:
+    data = analytics_routes()
+    match = next((r for r in data["routes"] if r["route_id"] == route_id), None)
+    if match is None:
+        raise HTTPException(status_code=404, detail=f"Route not found: {route_id}")
+    vehicles = [v for v in list_vehicles().get("vehicles", []) if str(v.get("subscribed_route_id")) == route_id]
+    return {
+        "route": match,
+        "vehicles": vehicles,
+        "generated_at_utc": data["generated_at_utc"],
+        "disclosure": data["disclosure"],
+    }
 
 # Register NiceGUI live monitoring dashboard on the same FastAPI app
 try:

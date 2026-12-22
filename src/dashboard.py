@@ -281,6 +281,7 @@ def register_dashboard(app) -> None:
                                         value=15,
                                     ).props("dense outlined dark").classes("w-24")
                                     include_stale_toggle = ui.switch("Stale", value=False).props("dense dark color=amber")
+                                    bus_toggle = ui.switch("Bus", value=True).props("dense dark color=cyan")
                                     metro_toggle = ui.switch("Metro", value=False).props("dense dark color=purple")
                                     ui.label("● Seats").style("color:#22c55e")
                                     ui.label("● Standing").style("color:#f59e0b")
@@ -563,7 +564,9 @@ def register_dashboard(app) -> None:
                     pass
             marker_layers.clear()
 
-            if not vehicles:
+            if not bus_toggle.value:
+                map_notice.set_text("Bus layer hidden. Toggle 'Bus' on to show BMTC vehicles/heatmaps.")
+            elif not vehicles:
                 map_notice.set_text("No vehicle positions for the selected filter.")
             else:
                 map_notice.set_text("")
@@ -763,6 +766,7 @@ def register_dashboard(app) -> None:
                 metro_overlay_layers.append(dot)
 
         lmap.on("map-click", on_map_click)
+        bus_toggle.on("update:model-value", lambda _: refresh())
         metro_toggle.on("update:model-value", lambda _: refresh_metro_layer())
         layer_select.on("update:model-value", lambda _: refresh())
         window_select.on("update:model-value", lambda _: refresh())

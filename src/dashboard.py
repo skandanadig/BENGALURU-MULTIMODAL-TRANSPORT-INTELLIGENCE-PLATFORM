@@ -34,8 +34,32 @@ BENGALURU_CENTER = (12.9716, 77.5946)
 DARK_TILE_URL = "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png"
 
 
-def _load_route_catalog() -> tuple[list[str], dict[str, str]]:
-    """Load configured 40 route IDs and their display names from static Parquet."""
+def _decode_polyline(encoded: str) -> list[list[float]]:
+    """Decode a Google encoded polyline string into [[lat, lon], ...] pairs."""
+    coords: list[list[float]] = []
+    index = lat = lng = 0
+    length = len(encoded)
+    while index < length:
+        for is_lng in (False, True):
+            shift = result = 0
+            while index < length:
+                b = ord(encoded[index]) - 63
+                index += 1
+                result |= (b & 0x1F) << shift
+                shift += 5
+                if b < 0x20:
+                    break
+            delta = ~(result >> 1) if (result & 1) else (result >> 1)
+            if is_lng:
+                lng += delta
+            else:
+                lat += delta
+        coords.append([lat / 1e5, lng / 1e5])
+    return coords
+
+
+def _load_route_catalog() -> tuple[list[str], dict[str, str], dict[str, dict[str, Any]]]:
+    """Load configured 40 route IDs, display names, polylines, and ordered stops."""
     cfg_path = DATA_DIR / "config" / "pilot_40_routes.json"
     configured: list[str] = []
     if cfg_path.exists():
@@ -45,18 +69,42 @@ def _load_route_catalog() -> tuple[list[str], dict[str, str]]:
             configured = []
 
     names: dict[str, str] = {}
+    meta: dict[str, dict[str, Any]] = {}
     routes_pq = PROCESSED_DIR / "routes.parquet"
     if routes_pq.exists():
         try:
-            rdf = pd.read_parquet(routes_pq, columns=["route_id", "route_name", "service_class"])
+            rdf = pd.read_parquet(
+                routes_pq,
+                columns=["route_id", "route_name", "service_class", "start_stop_name", "end_stop_name", "polyline"],
+            )
+            cfg_set = set(configured)
             for _, row in rdf.iterrows():
                 rid = str(row["route_id"])
                 rname = str(row["route_name"]) if pd.notna(row["route_name"]) else rid
                 scls = str(row["service_class"]) if pd.notna(row["service_class"]) and row["service_class"] else ""
                 names[rid] = f"{rname} ({scls})" if scls else rname
+                if not cfg_set or rid in cfg_set:
+                    poly = str(row["polyline"]) if pd.notna(row["polyline"]) and row["polyline"] else ""
+                    meta[rid] = {
+                        "start_stop_name": str(row["start_stop_name"]) if pd.notna(row["start_stop_name"]) else "—",
+                        "end_stop_name": str(row["end_stop_name"]) if pd.notna(row["end_stop_name"]) else "—",
+                        "polyline_coords": _decode_polyline(poly) if poly else [],
+                        "stops": [],
+                    }
         except Exception:
             pass
-    return configured, names
+
+    rs_pq = PROCESSED_DIR / "route_stops.parquet"
+    if rs_pq.exists() and meta:
+        try:
+            rsdf = pd.read_parquet(rs_pq, columns=["route_id", "stop_sequence", "stop_id", "stop_name", "stop_lat", "stop_lon"])
+            rsdf = rsdf[rsdf["route_id"].isin(meta.keys())].sort_values(["route_id", "stop_sequence"])
+            for rid, grp in rsdf.groupby("route_id"):
+                meta[rid]["stops"] = grp[["stop_id", "stop_name", "stop_lat", "stop_lon"]].to_dict("records")
+        except Exception:
+            pass
+
+    return configured, names, meta
 
 
 def _fetch_snapshot(configured_routes: list[str], route_names: dict[str, str]) -> dict[str, Any]:
@@ -129,7 +177,7 @@ def _fetch_snapshot(configured_routes: list[str], route_names: dict[str, str]) -
 
 
 def register_dashboard(app) -> None:
-    configured_routes, route_names = _load_route_catalog()
+    configured_routes, route_names, route_meta = _load_route_catalog()
 
     @ui.page("/")
     def dashboard_page() -> None:
@@ -156,6 +204,7 @@ def register_dashboard(app) -> None:
         selected_vno: dict[str, Optional[str]] = {"value": None}
         latest_cache: dict[str, dict[str, Any]] = {}
         marker_layers: list[Any] = []
+        route_overlay_layers: list[Any] = []
 
         # --- Header ---
         with ui.row().classes("w-full items-center justify-between px-6 py-3 border-b border-slate-800 bg-slate-950"):
@@ -311,17 +360,88 @@ def register_dashboard(app) -> None:
                             ui.label("Latest Run Metrics (Validation Report)").classes("text-sm font-semibold text-slate-200 mb-1")
                             metrics_panel = ui.column().classes("w-full gap-1 text-xs")
 
+        def clear_route_overlay() -> None:
+            for layer in route_overlay_layers:
+                try:
+                    lmap.remove_layer(layer)
+                except Exception:
+                    pass
+            route_overlay_layers.clear()
+
+        def draw_route_overlay(v: dict[str, Any]) -> tuple[list[dict[str, Any]], str, str, str]:
+            clear_route_overlay()
+            rid = v.get("subscribed_route_id")
+            info = route_meta.get(rid) if rid else None
+            if not info:
+                return [], "—", "—", "—"
+
+            coords = info.get("polyline_coords") or []
+            if coords:
+                poly_layer = lmap.generic_layer(
+                    name="polyline",
+                    args=[coords, {"color": "#38bdf8", "weight": 3.5, "opacity": 0.85}],
+                )
+                route_overlay_layers.append(poly_layer)
+
+            stops = info.get("stops") or []
+            next_stop_id = v.get("next_stop_id")
+            next_idx = next((i for i, s in enumerate(stops) if s.get("stop_id") == next_stop_id), -1)
+            stops_ahead = stops[next_idx:] if next_idx >= 0 else []
+            next_stop_name = stops[next_idx]["stop_name"] if next_idx >= 0 else (next_stop_id or "—")
+
+            for i, s in enumerate(stops_ahead):
+                slat, slon = s.get("stop_lat"), s.get("stop_lon")
+                if slat is None or slon is None:
+                    continue
+                is_end = (i == len(stops_ahead) - 1)
+                dot = lmap.generic_layer(
+                    name="circleMarker",
+                    args=[
+                        [slat, slon],
+                        {
+                            "radius": 6 if is_end else 3.5,
+                            "color": "#a855f7" if is_end else "#38bdf8",
+                            "weight": 1.5,
+                            "fillColor": "#a855f7" if is_end else "#0ea5e9",
+                            "fillOpacity": 0.95,
+                        },
+                    ],
+                )
+                route_overlay_layers.append(dot)
+
+            if stops:
+                s0 = stops[0]
+                if s0.get("stop_lat") is not None and s0.get("stop_lon") is not None:
+                    start_dot = lmap.generic_layer(
+                        name="circleMarker",
+                        args=[
+                            [s0["stop_lat"], s0["stop_lon"]],
+                            {"radius": 6, "color": "#22c55e", "weight": 2, "fillColor": "#15803d", "fillOpacity": 0.95},
+                        ],
+                    )
+                    route_overlay_layers.append(start_dot)
+
+            return stops_ahead, info.get("start_stop_name", "—"), info.get("end_stop_name", "—"), next_stop_name
+
         def render_vehicle_detail(vno: Optional[str]) -> None:
             veh_panel.clear()
             with veh_panel:
                 v = latest_cache.get(vno) if vno else None
                 if not v:
-                    ui.label("Click a row in the table below to inspect a vehicle.").classes("text-slate-400")
+                    clear_route_overlay()
+                    ui.label("Click any bus circle on the map (or a table row) to view its route & stops ahead.").classes("text-slate-400")
                     return
+                stops_ahead, start_name, end_name, next_name = draw_route_overlay(v)
+                with ui.row().classes("w-full items-center justify-between mb-1"):
+                    ui.label(str(v.get("vehicle_number"))).classes("text-sm font-bold font-mono text-sky-400")
+                    ui.button("Clear", on_click=lambda: (selected_vno.__setitem__("value", None), render_vehicle_detail(None))).props("flat dense size=xs color=grey")
                 items = [
-                    ("Registration", v.get("vehicle_number")),
                     ("Route", v.get("route_label")),
-                    ("Subscribed Route ID", v.get("subscribed_route_id")),
+                    ("Route ID", v.get("subscribed_route_id")),
+                    ("Start Stop", start_name),
+                    ("End Stop", end_name),
+                    ("Next Stop", next_name),
+                    ("Stops Ahead", str(len(stops_ahead))),
                     ("Coordinates", f"{v.get('latitude')}, {v.get('longitude')}"),
                     ("Bearing", f"{v.get('bearing')}°" if v.get("bearing") is not None else "—"),
                     ("ETA (next stop)", f"{v.get('eta_seconds')} s" if v.get("eta_seconds") is not None else "—"),
@@ -329,12 +449,18 @@ def register_dashboard(app) -> None:
                     ("Crowding Status", f"{CROWDING_LABELS.get(v.get('crowding_status'), 'Unknown')} (raw: {v.get('crowding_status_raw')})"),
                     ("Crowding Freshness", v.get("crowding_freshness")),
                     ("Telemetry Time", v.get("telemetry_timestamp")),
-                    ("Crowding Time", v.get("crowding_observed_at")),
                 ]
                 for k, val in items:
                     with ui.row().classes("w-full justify-between border-b border-slate-800/70 py-1"):
                         ui.label(k).classes("text-slate-400")
-                        ui.label(str(val) if val is not None else "—").classes("font-mono text-slate-100")
+                        ui.label(str(val) if val is not None else "—").classes("font-mono text-slate-100 text-right")
+                if stops_ahead:
+                    ui.label("Upcoming stops:").classes("text-slate-400 mt-2")
+                    with ui.column().classes("w-full max-h-36 overflow-y-auto gap-0.5 pl-2 border-l border-sky-500/40"):
+                        for idx, st in enumerate(stops_ahead[:15], 1):
+                            ui.label(f"{idx}. {st.get('stop_name')}").classes("text-[11px] text-slate-300")
+                        if len(stops_ahead) > 15:
+                            ui.label(f"... +{len(stops_ahead) - 15} more stops").classes("text-[11px] text-slate-500")
 
         def refresh() -> None:
             try:
@@ -513,6 +639,26 @@ def register_dashboard(app) -> None:
             if selected_vno["value"]:
                 render_vehicle_detail(selected_vno["value"])
 
+        def on_map_click(e) -> None:
+            latlng = (e.args or {}).get("latlng") or {}
+            clat, clon = latlng.get("lat"), latlng.get("lng")
+            if clat is None or clon is None:
+                return
+            best_vno = None
+            best_dist = 0.015  # ~1.5 km click tolerance
+            for vn, v in latest_cache.items():
+                vlat, vlon = v.get("latitude"), v.get("longitude")
+                if vlat is None or vlon is None:
+                    continue
+                d = ((float(vlat) - float(clat)) ** 2 + (float(vlon) - float(clon)) ** 2) ** 0.5
+                if d < best_dist:
+                    best_dist = d
+                    best_vno = vn
+            if best_vno:
+                selected_vno["value"] = best_vno
+                render_vehicle_detail(best_vno)
+
+        lmap.on("map-click", on_map_click)
         route_filter.on("update:model-value", lambda _: refresh())
         search_input.on("update:model-value", lambda _: refresh())
         veh_table.on("rowClick", lambda e: (selected_vno.__setitem__("value", e.args[1].get("vehicle_number")), render_vehicle_detail(selected_vno["value"])))

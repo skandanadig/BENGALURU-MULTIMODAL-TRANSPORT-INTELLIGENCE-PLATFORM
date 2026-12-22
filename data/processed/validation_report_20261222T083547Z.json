@@ -1,0 +1,57 @@
+{
+  "run_tag": "20261222T083547Z",
+  "generated_at_utc": "2026-12-22T08:38:47.367119+00:00",
+  "socket_lifecycle": {
+    "connections": 1,
+    "reconnects": 0,
+    "disconnects": 0,
+    "resubscribed_routes": [],
+    "failed_subscriptions": [],
+    "messages_before_drop": 2701,
+    "messages_after_reconnect": 0,
+    "reconnected_once": false,
+    "subscribed_route_count": 100,
+    "checkpoints_written": 1,
+    "last_successful_checkpoint": "2026-12-22T08:38:47.360002+00:00",
+    "last_telemetry_timestamp": "2026-12-22T08:38:46+00:00",
+    "last_crowding_response_timestamp": "2026-12-22T08:37:48.043475+00:00"
+  },
+  "live_telemetry": {
+    "total_messages_received": 2701,
+    "snapshot_messages": 100,
+    "incremental_messages": 2601,
+    "invalid_messages": 0,
+    "total_parsed_observations": 2795,
+    "duplicate_records": 0,
+    "observations_after_dedup": 2795,
+    "unique_vehicles": 207,
+    "invalid_coordinates": 0,
+    "missing_timestamps": 0,
+    "missing_vehicle_numbers": 0,
+    "missing_route_associations": 0,
+    "freshness_counts": {
+      "fresh": 2758,
+      "delayed": 24,
+      "stale": 13,
+      "future_skew": 0,
+      "missing": 0
+    },
+    "freshness_thresholds_s": {
+      "fresh": "0-60",
+      "delayed": "60-300",
+      "stale": ">300"
+    }
+  },
+  "crowding": {
+    "total_observations": 203,
+    "unique_vehicles": 203,
+    "unknown_statuses": 43,
+    "duplicate_observations": 0,
+    "missing_vehicle_numbers": 0,
+    "missing_timestamps": 0,
+    "batches_sent": 6,
+    "batches_failed": 0,
+    "total_retries": 0,
+    "vehicles_with_no_response": 0
+  }
+}

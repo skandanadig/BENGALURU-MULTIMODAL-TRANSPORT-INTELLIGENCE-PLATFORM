@@ -298,7 +298,7 @@ def register_dashboard(app) -> None:
                             lmap = ui.leaflet(
                                 center=BENGALURU_CENTER,
                                 zoom=11,
-                                options={"zoomControl": True},
+                                options={"zoomControl": True, "preferCanvas": True},
                             ).classes("w-full rounded-lg").style("height: 490px; background: #0f172a;")
                             map_notice = ui.label("").classes("text-xs text-amber-400")
 
@@ -564,14 +564,8 @@ def register_dashboard(app) -> None:
             kpi_collector.set_text(str(h.get("collector_process_status", "unknown")).replace("_", " "))
             kpi_source.set_text(str(h.get("data_source", "—")))
 
-            # Update map markers
-            for layer in marker_layers:
-                try:
-                    lmap.remove_layer(layer)
-                except Exception:
-                    pass
-            marker_layers.clear()
-
+            # Update map markers using a single batched JS diffing call (canvas-backed)
+            payload: list[list[Any]] = []
             if not bus_toggle.value:
                 map_notice.set_text("Bus layer hidden. Toggle 'Bus' on to show BMTC vehicles/heatmaps.")
             elif not vehicles:
@@ -582,26 +576,71 @@ def register_dashboard(app) -> None:
                     lat, lon = v.get("latitude"), v.get("longitude")
                     if lat is None or lon is None:
                         continue
+                    vno = str(v.get("vehicle_number") or "")
+                    if not vno:
+                        continue
                     c_status = v.get("crowding_status", "unknown")
-                    color = CROWDING_COLORS.get(c_status, "#64748b")
+                    fill_color = CROWDING_COLORS.get(c_status, "#64748b")
                     f_status = v.get("freshness", "unknown")
                     is_stale = f_status == "stale"
                     is_delayed = f_status == "delayed"
-                    marker = lmap.generic_layer(
-                        name="circleMarker",
-                        args=[
-                            [lat, lon],
-                            {
-                                "radius": 6 if is_stale else 7,
-                                "color": "#475569" if is_stale else ("#facc15" if is_delayed else "#f8fafc"),
-                                "weight": 1.2,
-                                "fillColor": color,
-                                "fillOpacity": 0.35 if is_stale else 0.9,
-                                "dashArray": "3 3" if is_stale else None,
-                            },
-                        ],
-                    )
-                    marker_layers.append(marker)
+                    radius = 6 if is_stale else 7
+                    stroke = "#475569" if is_stale else ("#facc15" if is_delayed else "#f8fafc")
+                    opacity = 0.35 if is_stale else 0.9
+                    dash = "3 3" if is_stale else ""
+                    payload.append([vno, float(lat), float(lon), radius, stroke, fill_color, opacity, dash])
+
+            map_id = lmap.id
+            ui.run_javascript(f"""
+                (() => {{
+                    const el = getElement({map_id});
+                    if (!el || !el.map) return;
+                    const map = el.map;
+                    if (!map._bmtcBusGroup) {{
+                        map._bmtcBusGroup = L.layerGroup().addTo(map);
+                        map._bmtcBusMarkers = {{}};
+                    }}
+                    const group = map._bmtcBusGroup;
+                    const markers = map._bmtcBusMarkers;
+                    const incoming = {json.dumps(payload)};
+                    const seen = new Set();
+                    for (const row of incoming) {{
+                        const [vno, lat, lon, radius, stroke, fillColor, fillOpacity, dashArray] = row;
+                        seen.add(vno);
+                        const styleKey = `${{radius}}|${{stroke}}|${{fillColor}}|${{fillOpacity}}|${{dashArray}}`;
+                        const existing = markers[vno];
+                        if (existing) {{
+                            const cur = existing.getLatLng();
+                            if (cur.lat !== lat || cur.lng !== lon) {{
+                                existing.setLatLng([lat, lon]);
+                            }}
+                            if (existing._bmtcStyleKey !== styleKey) {{
+                                existing.setStyle({{
+                                    radius, color: stroke, weight: 1.2,
+                                    fillColor, fillOpacity,
+                                    dashArray: dashArray || null
+                                }});
+                                existing._bmtcStyleKey = styleKey;
+                            }}
+                        }} else {{
+                            const m = L.circleMarker([lat, lon], {{
+                                radius, color: stroke, weight: 1.2,
+                                fillColor, fillOpacity,
+                                dashArray: dashArray || null
+                            }});
+                            m._bmtcStyleKey = styleKey;
+                            m.addTo(group);
+                            markers[vno] = m;
+                        }}
+                    }}
+                    for (const vno of Object.keys(markers)) {{
+                        if (!seen.has(vno)) {{
+                            group.removeLayer(markers[vno]);
+                            delete markers[vno];
+                        }}
+                    }}
+                }})();
+            """)
 
             # Vehicle table
             q = (search_input.value or "").strip().lower()

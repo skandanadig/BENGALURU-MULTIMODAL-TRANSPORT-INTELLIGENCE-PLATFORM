@@ -62,8 +62,10 @@ def _decode_polyline(encoded: str) -> list[list[float]]:
 
 
 def _load_route_catalog() -> tuple[list[str], dict[str, str], dict[str, dict[str, Any]]]:
-    """Load configured 40 route IDs, display names, polylines, and ordered stops."""
-    cfg_path = DATA_DIR / "config" / "pilot_100_routes.json"
+    """Load configured route IDs (300 preferred), display names, polylines, and ordered stops."""
+    cfg_path = DATA_DIR / "config" / "pilot_300_routes.json"
+    if not cfg_path.exists():
+        cfg_path = DATA_DIR / "config" / "pilot_100_routes.json"
     if not cfg_path.exists():
         cfg_path = DATA_DIR / "config" / "pilot_40_routes.json"
     configured: list[str] = []
@@ -232,27 +234,27 @@ def register_dashboard(app) -> None:
         with ui.column().classes("w-full max-w-[1680px] mx-auto px-6 py-4 gap-4"):
             # Compact KPI strip
             with ui.grid(columns=6).classes("w-full gap-3"):
-                with ui.column().classes("ops-card"):
+                with ui.column().classes("ops-card border-t-2 border-cyan-500"):
                     ui.label("Active Vehicles").classes("kpi-label")
                     kpi_vehicles = ui.label("—").classes("kpi-value")
                     kpi_vehicles_sub = ui.label("Unique vNos").classes("kpi-sub")
-                with ui.column().classes("ops-card"):
+                with ui.column().classes("ops-card border-t-2 border-sky-500"):
                     ui.label("Active Routes").classes("kpi-label")
                     kpi_routes = ui.label("—").classes("kpi-value")
                     kpi_routes_sub = ui.label("Of configured").classes("kpi-sub")
-                with ui.column().classes("ops-card"):
+                with ui.column().classes("ops-card border-t-2 border-emerald-500"):
                     ui.label("Fresh GPS").classes("kpi-label")
                     kpi_fresh = ui.label("—").classes("kpi-value text-emerald-400")
                     kpi_fresh_sub = ui.label("Age 0–60s").classes("kpi-sub")
-                with ui.column().classes("ops-card"):
+                with ui.column().classes("ops-card border-t-2 border-indigo-500"):
                     ui.label("Known Crowding").classes("kpi-label")
                     kpi_known = ui.label("—").classes("kpi-value")
                     kpi_known_sub = ui.label("Excl. status -1").classes("kpi-sub")
-                with ui.column().classes("ops-card"):
+                with ui.column().classes("ops-card border-t-2 border-red-500"):
                     ui.label("Overcrowded").classes("kpi-label")
                     kpi_over = ui.label("—").classes("kpi-value text-red-400")
                     ui.label("Status 2 / 5").classes("kpi-sub")
-                with ui.column().classes("ops-card"):
+                with ui.column().classes("ops-card border-t-2 border-amber-500"):
                     ui.label("Collector").classes("kpi-label")
                     kpi_collector = ui.label("—").classes("text-xs font-semibold text-amber-400 mt-1")
                     kpi_source = ui.label("—").classes("kpi-sub font-mono")

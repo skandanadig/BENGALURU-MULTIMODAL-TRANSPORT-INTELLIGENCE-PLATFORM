@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROUTES=$(/opt/venv-collector/bin/python -c "import json; print(' '.join(json.load(open('data/config/pilot_100_routes.json'))['routes']))")
+ROUTES=$(/opt/venv-collector/bin/python -c "import json; print(' '.join(json.load(open('data/config/pilot_300_routes.json'))['routes']))")
 
-echo "Starting 100-route BMTC live collector..."
+echo "Starting 300-route BMTC live collector..."
 /opt/venv-collector/bin/python src/collect_combined.py \
   --routes $ROUTES \
   --duration 0 \

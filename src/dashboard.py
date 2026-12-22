@@ -288,6 +288,34 @@ def register_dashboard(app) -> None:
                                         {5: "5 min", 15: "15 min", 30: "30 min", 60: "60 min"},
                                         value=15,
                                     ).props("dense outlined dark").classes("w-24")
+                                    map_style_select = ui.select(
+                                        {
+                                            "dark": "Dark",
+                                            "light": "Light (Delhi)",
+                                            "plain": "Plain",
+                                            "terrain": "Color",
+                                        },
+                                        value="dark",
+                                    ).props("dense outlined dark").classes("w-32")
+
+                                    def _apply_map_style() -> None:
+                                        filters = {
+                                            "dark": "invert(0.92) hue-rotate(180deg) brightness(0.85) contrast(0.9)",
+                                            "light": "grayscale(0.55) brightness(1.06) contrast(0.92)",
+                                            "plain": "grayscale(0.98) brightness(1.12) contrast(0.82)",
+                                            "terrain": "none",
+                                        }
+                                        css_filter = filters.get(map_style_select.value, filters["dark"])
+                                        ui.run_javascript(f"""
+                                            (() => {{
+                                                const el = getElement({lmap.id});
+                                                if (!el || !el.$el) return;
+                                                const pane = el.$el.querySelector('.leaflet-tile-pane');
+                                                if (pane) pane.style.filter = {json.dumps(css_filter)};
+                                            }})();
+                                        """)
+
+                                    map_style_select.on("update:model-value", lambda: _apply_map_style())
                                     include_stale_toggle = ui.switch("Stale", value=False).props("dense dark color=amber")
                                     bus_toggle = ui.switch("Bus", value=True).props("dense dark color=cyan")
                                     metro_toggle = ui.switch("Metro", value=False).props("dense dark color=purple")

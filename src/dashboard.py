@@ -344,6 +344,39 @@ def register_dashboard(app) -> None:
                             ]
                             route_crowd_table = ui.table(columns=rc_cols, rows=[], row_key="route_id", pagination=12).classes("w-full")
 
+                    with ui.column().classes("ops-card w-full gap-2"):
+                        with ui.row().classes("w-full items-center justify-between"):
+                            with ui.column().classes("gap-0"):
+                                ui.label("Historical Hour-of-Day (IST) × Route Heatmap").classes("text-sm font-semibold text-slate-200")
+                                ui.label("Excludes unknown from denominators; cached from historical Parquet files.").classes("text-xs text-slate-500")
+                            temporal_metric = ui.select(
+                                {
+                                    "overcrowded": "Overcrowded %",
+                                    "standing_only": "Standing only %",
+                                    "seats_available": "Seats available %",
+                                },
+                                value="overcrowded",
+                            ).props("dense outlined dark").classes("w-44")
+                        temporal_chart = ui.echart({
+                            "backgroundColor": "transparent",
+                            "tooltip": {"position": "top"},
+                            "grid": {"left": "13%", "right": "8%", "top": "8%", "bottom": "18%"},
+                            "xAxis": {"type": "category", "data": [], "axisLabel": {"color": "#94a3b8", "fontSize": 11}},
+                            "yAxis": {"type": "category", "data": [], "axisLabel": {"color": "#e2e8f0", "fontSize": 10}},
+                            "visualMap": {
+                                "min": 0,
+                                "max": 100,
+                                "calculable": True,
+                                "orient": "horizontal",
+                                "left": "center",
+                                "bottom": 0,
+                                "textStyle": {"color": "#94a3b8"},
+                                "inRange": {"color": ["#0f172a", "#1e3a8a", "#f59e0b", "#ef4444"]},
+                            },
+                            "series": [{"type": "heatmap", "data": [], "label": {"show": True, "color": "#f8fafc", "fontSize": 10}}],
+                        }).classes("w-full").style("height: 360px")
+                        temporal_meta_lbl = ui.label("").classes("text-xs text-slate-500 font-mono")
+
                 # === C. ROUTE ANALYTICS ===
                 with ui.tab_panel(tab_routes).classes("p-0 pt-2 gap-4"):
                     with ui.row().classes("w-full gap-4 items-start no-wrap"):
@@ -692,6 +725,7 @@ def register_dashboard(app) -> None:
         layer_select.on("update:model-value", lambda _: refresh())
         window_select.on("update:model-value", lambda _: refresh())
         include_stale_toggle.on("update:model-value", lambda _: refresh())
+        temporal_metric.on("update:model-value", lambda _: refresh_temporal())
         route_filter.on("update:model-value", lambda _: refresh())
         search_input.on("update:model-value", lambda _: refresh())
         veh_table.on("rowClick", lambda e: (selected_vno.__setitem__("value", e.args[1].get("vehicle_number")), render_vehicle_detail(selected_vno["value"])))

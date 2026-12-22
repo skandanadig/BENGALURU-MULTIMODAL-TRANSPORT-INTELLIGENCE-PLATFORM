@@ -247,8 +247,17 @@ class MultimodalGraph:
             metro_cache[lid] = self._metro_wait_and_status(lid, dt_ist)
 
         # State: (node, current_service_key)
+        dest_info = self.nodes[dest]
+        d_lat, d_lon = dest_info["lat"], dest_info["lon"]
+        # Admissible max speed (~54 km/h) for A* heuristic so shortest-path optimality is preserved
+        max_mps = 15.0
+
+        def _heuristic(nid: tuple[str, str]) -> float:
+            info = self.nodes[nid]
+            return haversine_m(info["lat"], info["lon"], d_lat, d_lon) / max_mps
+
         start_state = (origin, None)
-        heap: list[tuple[float, tuple[tuple[str, str], Optional[str]]]] = [(0.0, start_state)]
+        heap: list[tuple[float, float, tuple[tuple[str, str], Optional[str]]]] = [(_heuristic(origin), 0.0, start_state)]
         dist: dict[tuple[tuple[str, str], Optional[str]], float] = {start_state: 0.0}
         prev: dict[tuple[tuple[str, str], Optional[str]], tuple[tuple[tuple[str, str], Optional[str]], dict[str, Any]]] = {}
 
@@ -256,7 +265,7 @@ class MultimodalGraph:
         best_cost = float("inf")
 
         while heap:
-            cost, state = heapq.heappop(heap)
+            _f, cost, state = heapq.heappop(heap)
             if cost > dist.get(state, float("inf")):
                 continue
             node, cur_sk = state
@@ -287,12 +296,13 @@ class MultimodalGraph:
                         pen = t_pen
 
                 step_cost = edge["duration_s"] + wait_s + pen
-                nxt_state = (edge["to"], nxt_sk)
+                nxt_node = edge["to"]
+                nxt_state = (nxt_node, nxt_sk)
                 new_cost = cost + step_cost
                 if new_cost < dist.get(nxt_state, float("inf")):
                     dist[nxt_state] = new_cost
                     prev[nxt_state] = (state, {**edge, "from": node, "wait_s": wait_s, "penalty_s": pen})
-                    heapq.heappush(heap, (new_cost, nxt_state))
+                    heapq.heappush(heap, (new_cost + _heuristic(nxt_node), new_cost, nxt_state))
 
         if best_end is None:
             return None

@@ -259,12 +259,13 @@ def register_dashboard(app) -> None:
                     kpi_collector = ui.label("—").classes("text-xs font-semibold text-amber-400 mt-1")
                     kpi_source = ui.label("—").classes("kpi-sub font-mono")
 
-            # 4 Clean Tabs
+            # 5 Clean Tabs
             with ui.tabs().classes("w-full text-slate-300 border-b border-slate-800") as tabs:
                 tab_live = ui.tab("Live Vehicle Monitoring")
                 tab_crowd = ui.tab("Crowding Analytics")
                 tab_routes = ui.tab("Route Analytics")
                 tab_health = ui.tab("System Health")
+                tab_planner = ui.tab("Journey Planner")
 
             with ui.tab_panels(tabs, value=tab_live).classes("w-full bg-transparent p-0"):
                 # === A. LIVE VEHICLE MONITORING ===
@@ -419,6 +420,88 @@ def register_dashboard(app) -> None:
                         with ui.column().classes("ops-card flex-grow gap-1"):
                             ui.label("Latest Run Metrics (Validation Report)").classes("text-sm font-semibold text-slate-200 mb-1")
                             metrics_panel = ui.column().classes("w-full gap-1 text-xs")
+
+                # === E. MULTIMODAL JOURNEY PLANNER (Phase 5) ===
+                with ui.tab_panel(tab_planner).classes("p-0 pt-2 gap-4"):
+                    with ui.column().classes("ops-card w-full gap-3"):
+                        ui.label("Multimodal Bengaluru Journey Planner").classes("text-sm font-semibold text-slate-200")
+                        ui.label(
+                            "Combines static BMTC routes, Namma Metro (official BMRCL frequency bands), and approximate "
+                            "straight-line walk transfers (<= 500 m). Durations are estimates — not live bus ETAs."
+                        ).classes("text-xs text-slate-400")
+                        with ui.row().classes("w-full gap-3 items-end flex-wrap"):
+                            jp_origin_q = ui.input(label="Search Origin", placeholder="e.g. Majestic, Indiranagar...").props("dense outlined dark").classes("w-60")
+                            jp_origin_sel = ui.select({}, label="Select Origin").props("dense outlined dark").classes("w-72")
+                            jp_dest_q = ui.input(label="Search Destination", placeholder="e.g. Silk Board, Whitefield...").props("dense outlined dark").classes("w-60")
+                            jp_dest_sel = ui.select({}, label="Select Destination").props("dense outlined dark").classes("w-72")
+
+                        def _jp_lookup(query: str, target_sel: Any) -> None:
+                            from planner_api import planner_search
+                            q = (query or "").strip()
+                            if len(q) < 2:
+                                return
+                            res = planner_search(q=q, limit=15, mode="ALL").get("results", [])
+                            opts = {f"{r['mode']}:{r['id']}": f"[{r['mode']}] {r['name']} ({r['id']})" for r in res}
+                            target_sel.options = opts
+                            target_sel.value = next(iter(opts.keys()), None)
+                            target_sel.update()
+
+                        jp_origin_q.on("keydown.enter", lambda: _jp_lookup(jp_origin_q.value, jp_origin_sel))
+                        jp_dest_q.on("keydown.enter", lambda: _jp_lookup(jp_dest_q.value, jp_dest_sel))
+
+                        jp_results = ui.column().classes("w-full gap-3 pt-2")
+
+                        def _jp_swap() -> None:
+                            jp_origin_sel.options, jp_dest_sel.options = dict(jp_dest_sel.options or {}), dict(jp_origin_sel.options or {})
+                            jp_origin_sel.value, jp_dest_sel.value = jp_dest_sel.value, jp_origin_sel.value
+                            jp_origin_sel.update()
+                            jp_dest_sel.update()
+
+                        def _jp_plan() -> None:
+                            from planner_api import get_graph
+                            jp_results.clear()
+                            if not jp_origin_sel.value or not jp_dest_sel.value:
+                                with jp_results:
+                                    ui.label("Search and select both an origin and a destination first.").classes("text-xs text-amber-400")
+                                return
+                            om, oid = jp_origin_sel.value.split(":", 1)
+                            dm, did = jp_dest_sel.value.split(":", 1)
+                            g = get_graph()
+                            if (om, oid) == (dm, did):
+                                with jp_results:
+                                    ui.label("Origin and destination are the same.").classes("text-xs text-amber-400")
+                                return
+                            alts = g.plan_journeys((om, oid), (dm, did))
+                            with jp_results:
+                                if not alts:
+                                    ui.label("No valid multimodal route found between the selected locations.").classes("text-xs text-red-400")
+                                    return
+                                for idx, alt in enumerate(alts, 1):
+                                    mins = alt["total_duration_s"] / 60.0
+                                    wait_m = alt["expected_wait_s"] / 60.0
+                                    walk_m = alt["total_walk_distance_m"]
+                                    with ui.column().classes("ops-card w-full gap-1 border border-slate-700/80"):
+                                        with ui.row().classes("w-full justify-between items-center"):
+                                            ui.label(f"Option {idx} — {alt.get('strategy', 'route').replace('_', ' ').title()}").classes("text-xs font-semibold text-cyan-400")
+                                            ui.label(f"~{mins:.1f} min  |  {alt['transfers']} transfer(s)  |  wait ~{wait_m:.1f}m  |  walk ~{walk_m:.0f}m").classes("text-xs font-mono text-slate-200")
+                                        for leg in alt["legs"]:
+                                            kind = leg["kind"]
+                                            label = f"{kind}"
+                                            if kind == "BUS":
+                                                label = f"BUS {leg.get('route_name', leg.get('route_id'))}"
+                                            elif kind == "METRO":
+                                                label = f"METRO {leg.get('line_id', '')}"
+                                            elif kind == "WALK":
+                                                label = f"WALK (approx ~{leg.get('distance_m', 0):.0f}m)"
+                                            ui.label(
+                                                f"• {label}: {leg['from_name']} → {leg['to_name']} (~{leg['duration_s']/60.0:.1f} min)"
+                                            ).classes("text-xs text-slate-300")
+                                        ui.label(alt.get("disclosure", "")).classes("text-[11px] text-slate-500 pt-1")
+
+                        with ui.row().classes("gap-2"):
+                            ui.button("Find Stops", on_click=lambda: (_jp_lookup(jp_origin_q.value, jp_origin_sel), _jp_lookup(jp_dest_q.value, jp_dest_sel))).props("dense outline color=cyan")
+                            ui.button("Swap", on_click=_jp_swap).props("dense outline color=grey")
+                            ui.button("Plan Journey", on_click=_jp_plan).props("dense color=primary")
 
         def clear_route_overlay() -> None:
             for layer in route_overlay_layers:

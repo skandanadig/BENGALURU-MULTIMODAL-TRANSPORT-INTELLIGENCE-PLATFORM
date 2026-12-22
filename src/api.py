@@ -369,6 +369,16 @@ except Exception as _metro_exc:
 
     _logging.getLogger(__name__).warning("Metro API router not registered: %s", _metro_exc)
 
+# Register Multimodal Journey Planner router (Phase 5)
+try:
+    from planner_api import router as planner_router
+
+    app.include_router(planner_router)
+except Exception as _planner_exc:
+    import logging as _logging
+
+    _logging.getLogger(__name__).warning("Planner API router not registered: %s", _planner_exc)
+
 # Register NiceGUI live monitoring dashboard on the same FastAPI app
 try:
     from dashboard import register_dashboard

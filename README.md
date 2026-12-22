@@ -2,7 +2,7 @@
 
 Real-time **BMTC bus tracking**, **passenger crowding analytics**, **Namma Metro integration**, and **multimodal journey planning** for Bengaluru — built with Python, FastAPI, NiceGUI, and Leaflet.
 
-![Dashboard KPIs](docs/screenshots/dashboard_kpis.png)
+![Live Fleet Map](docs/screenshots/live_fleet_map.jpg)
 
 ## Highlights
 
@@ -17,7 +17,9 @@ Real-time **BMTC bus tracking**, **passenger crowding analytics**, **Namma Metro
 - **Geographic Analytics:** Toggleable **Bus Density**, **Crowding Heatmap**, **Route Segments**, and **Hour-of-Day × Route** heatmaps using unique deduplicated vehicles.
 - **Multimodal Routing Engine (`src/journey_planner.py`):** In-memory directed graph (`10,537` nodes, `264,703` edges, `1,524` ≤500 m walk transfers) combining all 8,870 static BMTC routes and Namma Metro.
 
-![Live Fleet Map](docs/screenshots/live_fleet_map.jpg)
+![Crowding Analytics](docs/screenshots/crowding_analytics.jpg)
+
+![Route Analytics](docs/screenshots/route_analytics.jpg)
 
 ## Architecture
 

@@ -63,7 +63,9 @@ def _decode_polyline(encoded: str) -> list[list[float]]:
 
 def _load_route_catalog() -> tuple[list[str], dict[str, str], dict[str, dict[str, Any]]]:
     """Load configured 40 route IDs, display names, polylines, and ordered stops."""
-    cfg_path = DATA_DIR / "config" / "pilot_40_routes.json"
+    cfg_path = DATA_DIR / "config" / "pilot_100_routes.json"
+    if not cfg_path.exists():
+        cfg_path = DATA_DIR / "config" / "pilot_40_routes.json"
     configured: list[str] = []
     if cfg_path.exists():
         try:

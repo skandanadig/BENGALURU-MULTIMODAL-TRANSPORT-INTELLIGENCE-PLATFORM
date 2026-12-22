@@ -206,6 +206,7 @@ def register_dashboard(app) -> None:
 
         selected_vno: dict[str, Optional[str]] = {"value": None}
         latest_cache: dict[str, dict[str, Any]] = {}
+        latest_trains_cache: dict[str, dict[str, Any]] = {}
         marker_layers: list[Any] = []
         route_overlay_layers: list[Any] = []
         metro_overlay_layers: list[Any] = []
@@ -696,24 +697,68 @@ def register_dashboard(app) -> None:
             if selected_vno["value"]:
                 render_vehicle_detail(selected_vno["value"])
 
+        def render_train_detail(train_id: Optional[str]) -> None:
+            veh_panel.clear()
+            with veh_panel:
+                tr = latest_trains_cache.get(train_id) if train_id else None
+                if not tr:
+                    ui.label("Click any bus or Metro train marker on the map to inspect details.").classes("text-slate-400")
+                    return
+                clear_route_overlay()
+                with ui.row().classes("w-full items-center justify-between mb-1"):
+                    ui.label(str(tr.get("train_id"))).classes("text-sm font-bold font-mono").style(f"color:{tr.get('line_color', '#a855f7')}")
+                    ui.button("Clear", on_click=lambda: (selected_vno.__setitem__("value", None), render_vehicle_detail(None))).props("flat dense size=xs color=grey")
+                items = [
+                    ("Type", "Namma Metro Train"),
+                    ("Line", tr.get("line_id")),
+                    ("Origin", tr.get("origin")),
+                    ("Destination", tr.get("destination")),
+                    ("Current Station", tr.get("current_station")),
+                    ("Next Station", tr.get("next_station")),
+                    ("Progress to Next", f"{tr.get('progress_pct')}%"),
+                    ("Movement Status", tr.get("status")),
+                    ("Data Source", "Schedule-based simulation (Not Live GPS)"),
+                    ("Simulation Time", tr.get("simulation_timestamp")),
+                ]
+                for k, val in items:
+                    with ui.row().classes("w-full justify-between border-b border-slate-800/70 py-1"):
+                        ui.label(k).classes("text-slate-400")
+                        ui.label(str(val) if val is not None else "—").classes("font-mono text-slate-100 text-right")
+
         def on_map_click(e) -> None:
             latlng = (e.args or {}).get("latlng") or {}
             clat, clon = latlng.get("lat"), latlng.get("lng")
             if clat is None or clon is None:
                 return
-            best_vno = None
+            best_kind = None
+            best_id = None
             best_dist = 0.015  # ~1.5 km click tolerance
-            for vn, v in latest_cache.items():
-                vlat, vlon = v.get("latitude"), v.get("longitude")
-                if vlat is None or vlon is None:
-                    continue
-                d = ((float(vlat) - float(clat)) ** 2 + (float(vlon) - float(clon)) ** 2) ** 0.5
-                if d < best_dist:
-                    best_dist = d
-                    best_vno = vn
-            if best_vno:
-                selected_vno["value"] = best_vno
-                render_vehicle_detail(best_vno)
+            if bus_toggle.value:
+                for vn, v in latest_cache.items():
+                    vlat, vlon = v.get("latitude"), v.get("longitude")
+                    if vlat is None or vlon is None:
+                        continue
+                    d = ((float(vlat) - float(clat)) ** 2 + (float(vlon) - float(clon)) ** 2) ** 0.5
+                    if d < best_dist:
+                        best_dist = d
+                        best_id = vn
+                        best_kind = "bus"
+            if trains_toggle.value:
+                for tid, tr in latest_trains_cache.items():
+                    tlat, tlon = tr.get("latitude"), tr.get("longitude")
+                    if tlat is None or tlon is None:
+                        continue
+                    d = ((float(tlat) - float(clat)) ** 2 + (float(tlon) - float(clon)) ** 2) ** 0.5
+                    if d < best_dist:
+                        best_dist = d
+                        best_id = tid
+                        best_kind = "train"
+            if best_kind == "train" and best_id:
+                selected_vno["value"] = best_id
+                render_train_detail(best_id)
+            elif best_kind == "bus" and best_id:
+                selected_vno["value"] = best_id
+                render_vehicle_detail(best_id)
 
         def refresh_temporal() -> None:
             th = ga.compute_temporal_heatmap(
@@ -778,7 +823,10 @@ def register_dashboard(app) -> None:
             if not trains_toggle.value:
                 return
             sim_trains = metro_simulation.simulate_trains()
+            latest_trains_cache.clear()
             for tr in sim_trains:
+                if tr.get("train_id"):
+                    latest_trains_cache[tr["train_id"]] = tr
                 lat, lon = tr.get("latitude"), tr.get("longitude")
                 if lat is None or lon is None:
                     continue

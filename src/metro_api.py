@@ -228,3 +228,90 @@ def get_metro_network() -> dict[str, Any]:
         "interchanges": interchanges_resp["interchanges"],
         "shapes": shapes,
     }
+
+
+def _load_timetable_df() -> pd.DataFrame:
+    if "official_timetable" in _CACHE:
+        return _CACHE["official_timetable"]
+    path = METRO_DIR / "official_timetable" / "metro_timetable.parquet"
+    if not path.exists():
+        return pd.DataFrame()
+    df = pd.read_parquet(path)
+    _CACHE["official_timetable"] = df
+    return df
+
+
+def _load_timetable_meta() -> dict[str, Any]:
+    if "official_timetable_meta" in _CACHE:
+        return _CACHE["official_timetable_meta"]
+    path = METRO_DIR / "official_timetable" / "metro_timetable_metadata.json"
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    _CACHE["official_timetable_meta"] = data
+    return data
+
+
+@router.get("/timetable/metadata")
+def get_metro_timetable_metadata() -> dict[str, Any]:
+    df = _load_timetable_df()
+    meta = _load_timetable_meta()
+    if df.empty:
+        return {"available": False, "detail": "Official Metro timetable dataset unavailable", **meta}
+    return {
+        "available": True,
+        "available_lines": sorted(df["line_id"].dropna().unique().tolist()),
+        "unavailable_lines": ["PINK"],
+        "service_day_coverage": df["service_day"].value_counts().to_dict(),
+        "record_type_counts": df["record_type"].value_counts().to_dict(),
+        **meta,
+    }
+
+
+@router.get("/timetable")
+def get_metro_timetable(
+    line_id: Optional[str] = Query(default=None, description="PURPLE, GREEN, or YELLOW (PINK unavailable)"),
+    service_day: Optional[str] = Query(default=None, description="MONDAY, TUESDAY_FRIDAY, SATURDAY, or SUNDAY"),
+    record_type: Optional[str] = Query(default=None, description="frequency_band, short_loop_departure, or peak_frequency_band"),
+) -> dict[str, Any]:
+    df = _load_timetable_df()
+    if df.empty:
+        raise HTTPException(status_code=503, detail="Official Metro timetable dataset is unavailable")
+
+    if line_id:
+        lid = line_id.upper()
+        if lid == "PINK":
+            raise HTTPException(
+                status_code=404,
+                detail="Official timetable for PINK Line is not yet available (deferred; no data invented).",
+            )
+        valid_lines = set(df["line_id"].dropna().unique())
+        if lid not in valid_lines:
+            raise HTTPException(status_code=400, detail=f"Invalid line_id '{line_id}'. Available: {sorted(valid_lines)}")
+        df = df[df["line_id"] == lid]
+
+    if service_day:
+        sd = service_day.upper()
+        valid_days = set(df["service_day"].dropna().unique()) if line_id is None else {"MONDAY", "TUESDAY_FRIDAY", "SATURDAY", "SUNDAY"}
+        if sd not in valid_days:
+            raise HTTPException(status_code=400, detail=f"Invalid service_day '{service_day}'. Available: {sorted(valid_days)}")
+        df = df[df["service_day"] == sd]
+
+    if record_type:
+        rt = record_type.lower()
+        valid_types = {"frequency_band", "short_loop_departure", "peak_frequency_band"}
+        if rt not in valid_types:
+            raise HTTPException(status_code=400, detail=f"Invalid record_type '{record_type}'. Available: {sorted(valid_types)}")
+        df = df[df["record_type"] == rt]
+
+    records = [{k: _clean(v) for k, v in row.items()} for row in df.to_dict("records")]
+    return {
+        "count": len(records),
+        "filters": {
+            "line_id": line_id.upper() if line_id else None,
+            "service_day": service_day.upper() if service_day else None,
+            "record_type": record_type.lower() if record_type else None,
+        },
+        "source": "official_bmrcl_timetable_images",
+        "records": records,
+    }

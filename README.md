@@ -28,7 +28,12 @@ This repository currently implements and verifies the **BMTC data engineering an
 
 ---
 
-- **Latest validation checkpoint:** See [CHECKPOINT.md](CHECKPOINT.md) for the full 8-route pilot validation table, live capture metrics, and known anomalies.
+- **Latest validation reports:**
+  - [CHECKPOINT.md](CHECKPOINT.md) — 8-route pilot validation checkpoint
+  - [reports/day1_40_route_validation.md](reports/day1_40_route_validation.md) — 40-route morning-peak Stage A/B validation
+  - [reports/phase2_geographic_intelligence.md](reports/phase2_geographic_intelligence.md) — heatmaps & temporal analytics validation
+  - [reports/phase3_metro_source_audit.md](reports/phase3_metro_source_audit.md) & [reports/phase3_metro_data_validation.md](reports/phase3_metro_data_validation.md) — Namma Metro GTFS audit & validation
+- **Deployment:** Configured via [Dockerfile](Dockerfile) and [start.sh](start.sh) for 24/7 hosting on Render.
 
 ## 1. Project Overview
 
@@ -62,14 +67,15 @@ Urban transit analysis requires separating **slowly changing network topology** 
 | Dataset 1: Route master (`routes.parquet`) | Tested and verified | 8,870 route-direction entries, 25 columns (`routes_raw.json` cached locally at 130.2 MB) |
 | Dataset 1b: Route-stop sequence (`route_stops.parquet`) | Tested and verified | 272,040 ordered rows, 6 columns; 99.94% `stop_id` match against `stops.parquet` |
 | Dataset 2: Stop master (`stops.parquet`) | Tested and verified | 10,449 stops, 13 columns (`stops_raw.json` 3.78 MB) |
-| Dataset 3: Timetable sync (`route_details_sync.parquet`) | Partially implemented | Smoke-tested 50 of 8,870 routes via `POST /routedetails` |
-| Dataset 4: Live Socket.IO ingestion (`collect_live_socket.py`, `parse_live_telemetry.py`) | Tested and verified | 10-minute live capture (1,225 msgs, 1,245 obs, 37 unique buses) + controlled reconnect test (8/8 routes resubscribed, 30 overlap duplicates cleanly deduplicated) |
-| Dataset 5: Crowding observations (`crowding_observations`) | Tested and verified | Enhanced with retry/backoff, raw JSONL, date-partitioned Parquet; verified 58 observations across 29/29 live buses in 2-min integrated run |
-| Continuous live + crowding collector (`collect_combined.py`) | Tested and verified | Decoupled Socket.IO + crowding worker thread verified for 2 min with controlled reconnect (8/8 routes resubscribed, 0 failed batches) |
-| PostgreSQL / PostGIS & Redis | Planned | Not yet deployed |
-| FastAPI backend (`src/api.py`) | Implemented & tested | Localhost read-only REST API over latest Parquet + validation reports (`health`, `vehicles`, `crowding`, `vehicles/{vNo}`, `metrics`) |
-| Namma Metro & OpenStreetMap ingestion | Planned | Not yet implemented |
-| React/MapLibre UI & OTP routing | Planned | Not yet implemented |
+| Dataset 3: Timetable sync (`pilot_8_timetables.parquet`) | Tested and verified | 1,344 entries across 8 pilot routes (`staticData.timeTable`, exact 8/8 match) |
+| Dataset 4: Live Socket.IO ingestion (40 routes) | Tested and verified | Morning-peak 15m run: `18,400` msgs, `18,556` obs, `276` unique buses, `33/40` active routes, `99.75%` fresh |
+| Dataset 5: Crowding observations (`POST /seat/availability`) | Tested and verified | Morning-peak: `42/42` batches succeeded, `1,750` obs covering `276/276` live buses |
+| Cross-process live state (`src/live_state.py`) | Tested and verified | Atomic `live_state.json` IPC every 2s, rejects out-of-order telemetry; fixes stale crowding in API |
+| Geographic intelligence (`src/geo_analytics.py`) | Tested and verified | Bus density grid, crowding heatmap, route-segment crowding, cached IST Hour-of-Day × Route heatmap |
+| FastAPI backend + NiceGUI dashboard (`src/api.py`, `src/dashboard.py`) | Tested and verified | Dark ops map, 4 tabs, clickable route polylines, ECharts heatmaps, 5 read-only REST endpoints |
+| Phase 3: Static Namma Metro layer (`src/extract_metro.py`) | Tested and verified | 4 lines (`PURPLE`, `GREEN`, `YELLOW`, `PINK`), 88 physical stations, 3 interchanges, 4,641 shape points, 0 validation errors |
+| 24/7 Docker deployment (`Dockerfile`, `start.sh`) | Ready on Render | Dual-venv container running 40-route collector + FastAPI/NiceGUI on port `8000` |
+| BMTC ↔ Metro walk-transfer routing | Planned | Next milestone |
 
 ---
 

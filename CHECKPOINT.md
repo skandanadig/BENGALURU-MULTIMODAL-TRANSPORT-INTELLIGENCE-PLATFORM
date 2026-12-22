@@ -57,3 +57,4 @@ Cross-checked `routes.parquet`, `stops.parquet`, `route_stops.parquet`, `pilot_8
 2. Add reverse-route pairing from swapped terminal stops.
 3. Expand timetable sync beyond the 50-route smoke test (`src/extract_timetables.py --limit 0`).
 4. Resume frontend/UI polish after backend data model is finalized.
+

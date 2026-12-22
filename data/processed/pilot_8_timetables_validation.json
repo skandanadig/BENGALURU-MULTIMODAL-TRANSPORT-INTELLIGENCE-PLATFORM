@@ -1,0 +1,63 @@
+{
+  "extracted_at_utc": "2026-12-21T18:24:10.140429+00:00",
+  "output_parquet": "/Users/shyam/Desktop/bmtc_crowding/data/processed/pilot_8_timetables.parquet",
+  "total_records": 1344,
+  "distinct_route_ids": 8,
+  "per_route_counts": {
+    "5TOdeIPI": 389,
+    "9LafiQjd": 157,
+    "O8oSF0Jc": 353,
+    "WflFF29b": 70,
+    "grfO68xv": 74,
+    "ksAQXR3Z": 72,
+    "rbNeosYb": 71,
+    "zgEhXER9": 158
+  },
+  "expected_vs_actual": {
+    "WflFF29b": {
+      "expected": 70,
+      "actual": 70,
+      "match": true
+    },
+    "grfO68xv": {
+      "expected": 74,
+      "actual": 74,
+      "match": true
+    },
+    "zgEhXER9": {
+      "expected": 158,
+      "actual": 158,
+      "match": true
+    },
+    "9LafiQjd": {
+      "expected": 157,
+      "actual": 157,
+      "match": true
+    },
+    "O8oSF0Jc": {
+      "expected": 353,
+      "actual": 353,
+      "match": true
+    },
+    "5TOdeIPI": {
+      "expected": 389,
+      "actual": 389,
+      "match": true
+    },
+    "ksAQXR3Z": {
+      "expected": 72,
+      "actual": 72,
+      "match": true
+    },
+    "rbNeosYb": {
+      "expected": 71,
+      "actual": 71,
+      "match": true
+    }
+  },
+  "duplicate_records": 399,
+  "invalid_or_missing_times": 0,
+  "routes_missing_timetable": [],
+  "malformed_record_count": 0,
+  "malformed_records": []
+}

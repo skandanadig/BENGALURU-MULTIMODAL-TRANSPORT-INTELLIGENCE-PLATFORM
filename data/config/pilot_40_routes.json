@@ -1,0 +1,64 @@
+{
+  "name": "pilot_40_routes",
+  "total_routes": 40,
+  "categories": {
+    "airport_connectivity": [
+      "WflFF29b",
+      "grfO68xv",
+      "zgEhXER9",
+      "9LafiQjd"
+    ],
+    "orr_and_it_corridors": [
+      "O8oSF0Jc",
+      "5TOdeIPI",
+      "xFNnmpg2",
+      "BfHeErB4",
+      "o7uK0F6e",
+      "9PvQapQK",
+      "otKr9Ng9",
+      "LiOSd8Gv",
+      "EQVFgkMV",
+      "3lZJ4dhb"
+    ],
+    "major_city_corridors": [
+      "ksAQXR3Z",
+      "rbNeosYb",
+      "1IdSiNh3",
+      "ySLiIffq",
+      "cRYAb0XH",
+      "QckDoXQn",
+      "SGLgc0kC",
+      "6zd3UvDx",
+      "pjUkOHUA",
+      "ZRMgEnqN",
+      "S9obxPzE",
+      "JuWukDXT"
+    ],
+    "railway_and_metro_interchange": [
+      "Xl5zSpEk",
+      "89e9CGG1",
+      "XNkUCyV6",
+      "C6qxSJ8o",
+      "haPXPsZ9",
+      "VrJTPIVy",
+      "ZRsvy24W",
+      "DUU3KRZx"
+    ],
+    "other_important_corridors": [
+      "3gHlP1Mf",
+      "E7F4FaML",
+      "HGNi47G6",
+      "rTQmlyVm",
+      "ElkgsJrb",
+      "aWH4FU99"
+    ]
+  },
+  "routes": [
+    "WflFF29b", "grfO68xv", "zgEhXER9", "9LafiQjd",
+    "O8oSF0Jc", "5TOdeIPI", "xFNnmpg2", "BfHeErB4", "o7uK0F6e", "9PvQapQK", "otKr9Ng9", "LiOSd8Gv", "EQVFgkMV", "3lZJ4dhb",
+    "ksAQXR3Z", "rbNeosYb", "1IdSiNh3", "ySLiIffq", "cRYAb0XH", "QckDoXQn", "SGLgc0kC", "6zd3UvDx", "pjUkOHUA", "ZRMgEnqN", "S9obxPzE", "JuWukDXT",
+    "Xl5zSpEk", "89e9CGG1", "XNkUCyV6", "C6qxSJ8o", "haPXPsZ9", "VrJTPIVy", "ZRsvy24W", "DUU3KRZx",
+    "3gHlP1Mf", "E7F4FaML", "HGNi47G6", "rTQmlyVm", "ElkgsJrb", "aWH4FU99"
+  ]
+}
+

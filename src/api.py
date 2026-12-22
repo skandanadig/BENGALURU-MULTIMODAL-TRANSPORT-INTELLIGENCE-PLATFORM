@@ -359,6 +359,16 @@ def get_metrics() -> dict[str, Any]:
     }
 
 
+# Register Namma Metro static read-only router
+try:
+    from metro_api import router as metro_router
+
+    app.include_router(metro_router)
+except Exception as _metro_exc:
+    import logging as _logging
+
+    _logging.getLogger(__name__).warning("Metro API router not registered: %s", _metro_exc)
+
 # Register NiceGUI live monitoring dashboard on the same FastAPI app
 try:
     from dashboard import register_dashboard

@@ -15,6 +15,7 @@ from nicegui import ui
 
 import api as backend
 import geo_analytics as ga
+import metro_api
 from config import DATA_DIR, PROCESSED_DIR
 
 CROWDING_COLORS = {
@@ -206,6 +207,8 @@ def register_dashboard(app) -> None:
         latest_cache: dict[str, dict[str, Any]] = {}
         marker_layers: list[Any] = []
         route_overlay_layers: list[Any] = []
+        metro_overlay_layers: list[Any] = []
+        metro_net = metro_api.get_metro_network()
 
         # --- Header ---
         with ui.row().classes("w-full items-center justify-between px-6 py-3 border-b border-slate-800 bg-slate-950"):
@@ -278,6 +281,7 @@ def register_dashboard(app) -> None:
                                         value=15,
                                     ).props("dense outlined dark").classes("w-24")
                                     include_stale_toggle = ui.switch("Stale", value=False).props("dense dark color=amber")
+                                    metro_toggle = ui.switch("Metro", value=False).props("dense dark color=purple")
                                     ui.label("● Seats").style("color:#22c55e")
                                     ui.label("● Standing").style("color:#f59e0b")
                                     ui.label("● Overcrowded").style("color:#ef4444")
@@ -721,7 +725,45 @@ def register_dashboard(app) -> None:
                 f"{tm.get('unique_vehicles', 0)} vehicles · dates={tm.get('dates_ist', [])} · hours_ist={tm.get('hours_ist', [])}"
             )
 
+        def refresh_metro_layer() -> None:
+            for layer in metro_overlay_layers:
+                try:
+                    lmap.remove_layer(layer)
+                except Exception:
+                    pass
+            metro_overlay_layers.clear()
+            if not metro_toggle.value:
+                return
+            for sh in metro_net.get("shapes", []):
+                coords = sh.get("coords") or []
+                if coords:
+                    line = lmap.generic_layer(
+                        name="polyline",
+                        args=[coords, {"color": sh.get("color") or "#a855f7", "weight": 4, "opacity": 0.9}],
+                    )
+                    metro_overlay_layers.append(line)
+            for st in metro_net.get("stations", []):
+                lat, lon = st.get("latitude"), st.get("longitude")
+                if lat is None or lon is None:
+                    continue
+                is_ic = bool(st.get("is_interchange"))
+                dot = lmap.generic_layer(
+                    name="circleMarker",
+                    args=[
+                        [lat, lon],
+                        {
+                            "radius": 6 if is_ic else 3.2,
+                            "color": "#ffffff",
+                            "weight": 2.0 if is_ic else 1.0,
+                            "fillColor": "#0f172a" if is_ic else "#e2e8f0",
+                            "fillOpacity": 1.0,
+                        },
+                    ],
+                )
+                metro_overlay_layers.append(dot)
+
         lmap.on("map-click", on_map_click)
+        metro_toggle.on("update:model-value", lambda _: refresh_metro_layer())
         layer_select.on("update:model-value", lambda _: refresh())
         window_select.on("update:model-value", lambda _: refresh())
         include_stale_toggle.on("update:model-value", lambda _: refresh())

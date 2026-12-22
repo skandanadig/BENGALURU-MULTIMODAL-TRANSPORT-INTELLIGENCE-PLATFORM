@@ -355,3 +355,41 @@ def get_metro_service_line_at(
         return get_line_schedule(line_id.upper(), at_dt=parsed_dt)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.get("/simulated-trains")
+def get_simulated_trains(
+    at: Optional[str] = Query(default=None, description="Optional ISO-8601 timestamp for deterministic simulation"),
+) -> dict[str, Any]:
+    from datetime import datetime
+    from metro_simulation import DISCLAIMER, simulate_trains
+
+    parsed_dt = None
+    if at:
+        try:
+            parsed_dt = datetime.fromisoformat(at.replace("Z", "+00:00"))
+        except ValueError:
+            raise HTTPException(status_code=400, detail=f"Invalid ISO-8601 timestamp: '{at}'")
+    trains = simulate_trains(at_dt=parsed_dt)
+    return {
+        "count": len(trains),
+        "disclaimer": DISCLAIMER,
+        "trains": trains,
+    }
+
+
+@router.get("/simulated-trains/{train_id}")
+def get_simulated_train(train_id: str) -> dict[str, Any]:
+    from metro_simulation import simulate_trains
+
+    for t in simulate_trains():
+        if t["train_id"] == train_id:
+            return t
+    raise HTTPException(status_code=404, detail=f"Simulated train '{train_id}' is not currently operating")
+
+
+@router.get("/simulation/metadata")
+def get_metro_simulation_metadata() -> dict[str, Any]:
+    from metro_simulation import get_simulation_metadata
+
+    return get_simulation_metadata()

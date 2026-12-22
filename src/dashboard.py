@@ -16,6 +16,7 @@ from nicegui import ui
 import api as backend
 import geo_analytics as ga
 import metro_api
+import metro_simulation
 from config import DATA_DIR, PROCESSED_DIR
 
 CROWDING_COLORS = {
@@ -208,6 +209,7 @@ def register_dashboard(app) -> None:
         marker_layers: list[Any] = []
         route_overlay_layers: list[Any] = []
         metro_overlay_layers: list[Any] = []
+        train_sim_layers: list[Any] = []
         metro_net = metro_api.get_metro_network()
 
         # --- Header ---
@@ -283,6 +285,7 @@ def register_dashboard(app) -> None:
                                     include_stale_toggle = ui.switch("Stale", value=False).props("dense dark color=amber")
                                     bus_toggle = ui.switch("Bus", value=True).props("dense dark color=cyan")
                                     metro_toggle = ui.switch("Metro", value=False).props("dense dark color=purple")
+                                    trains_toggle = ui.switch("Trains (Sim)", value=False).props("dense dark color=pink")
                                     ui.label("● Seats").style("color:#22c55e")
                                     ui.label("● Standing").style("color:#f59e0b")
                                     ui.label("● Overcrowded").style("color:#ef4444")
@@ -765,9 +768,42 @@ def register_dashboard(app) -> None:
                 )
                 metro_overlay_layers.append(dot)
 
+        def refresh_trains_layer() -> None:
+            for layer in train_sim_layers:
+                try:
+                    lmap.remove_layer(layer)
+                except Exception:
+                    pass
+            train_sim_layers.clear()
+            if not trains_toggle.value:
+                return
+            sim_trains = metro_simulation.simulate_trains()
+            for tr in sim_trains:
+                lat, lon = tr.get("latitude"), tr.get("longitude")
+                if lat is None or lon is None:
+                    continue
+                marker = lmap.generic_layer(
+                    name="circleMarker",
+                    args=[
+                        [lat, lon],
+                        {
+                            "radius": 6.5,
+                            "color": "#ffffff",
+                            "weight": 2.2,
+                            "fillColor": tr.get("line_color") or "#a855f7",
+                            "fillOpacity": 1.0,
+                        },
+                    ],
+                )
+                train_sim_layers.append(marker)
+            map_notice.set_text(
+                f"{metro_simulation.DISCLAIMER} ({len(sim_trains)} trains on PURPLE/GREEN/YELLOW)"
+            )
+
         lmap.on("map-click", on_map_click)
         bus_toggle.on("update:model-value", lambda _: refresh())
         metro_toggle.on("update:model-value", lambda _: refresh_metro_layer())
+        trains_toggle.on("update:model-value", lambda _: refresh_trains_layer())
         layer_select.on("update:model-value", lambda _: refresh())
         window_select.on("update:model-value", lambda _: refresh())
         include_stale_toggle.on("update:model-value", lambda _: refresh())
@@ -778,6 +814,6 @@ def register_dashboard(app) -> None:
 
         refresh()
         refresh_temporal()
-        ui.timer(4.0, refresh)
+        ui.timer(4.0, lambda: (refresh(), refresh_trains_layer()))
 
     ui.run_with(app, title="Bengaluru Transit Intelligence", dark=True)

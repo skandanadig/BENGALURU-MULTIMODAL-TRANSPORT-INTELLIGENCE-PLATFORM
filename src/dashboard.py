@@ -1,21 +1,26 @@
-"""Dark-themed BMTC Live Monitoring Dashboard built with NiceGUI.
+"""Bengaluru Transit Intelligence — Real-Time BMTC Operations Dashboard (NiceGUI).
 
-Integrated directly into the existing FastAPI app via `ui.run_with(app)`.
-Reuses backend data-access functions from `src/api.py` (no self-HTTP calls,
-no duplicated Parquet/freshness logic).
+Integrated into the existing FastAPI app via `ui.run_with(app)`.
+Reuses `src/api.py` data-access functions directly (no self-HTTP calls,
+no changes to collector, FastAPI backend, or 40-route config).
 """
+import json
+from collections import Counter, defaultdict
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Optional
 
+import pandas as pd
 from nicegui import ui
 
 import api as backend
+from config import DATA_DIR, PROCESSED_DIR
 
 CROWDING_COLORS = {
-    "seats_available": "#22c55e",  # green
-    "standing_only": "#f97316",    # orange
-    "overcrowded": "#ef4444",      # red
-    "unknown": "#94a3b8",          # grey
+    "seats_available": "#22c55e",
+    "standing_only": "#f59e0b",
+    "overcrowded": "#ef4444",
+    "unknown": "#64748b",
 }
 
 CROWDING_LABELS = {
@@ -26,9 +31,35 @@ CROWDING_LABELS = {
 }
 
 BENGALURU_CENTER = (12.9716, 77.5946)
+DARK_TILE_URL = "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png"
 
 
-def _fetch_snapshot() -> dict[str, Any]:
+def _load_route_catalog() -> tuple[list[str], dict[str, str]]:
+    """Load configured 40 route IDs and their display names from static Parquet."""
+    cfg_path = DATA_DIR / "config" / "pilot_40_routes.json"
+    configured: list[str] = []
+    if cfg_path.exists():
+        try:
+            configured = json.loads(cfg_path.read_text(encoding="utf-8")).get("routes", [])
+        except Exception:
+            configured = []
+
+    names: dict[str, str] = {}
+    routes_pq = PROCESSED_DIR / "routes.parquet"
+    if routes_pq.exists():
+        try:
+            rdf = pd.read_parquet(routes_pq, columns=["route_id", "route_name", "service_class"])
+            for _, row in rdf.iterrows():
+                rid = str(row["route_id"])
+                rname = str(row["route_name"]) if pd.notna(row["route_name"]) else rid
+                scls = str(row["service_class"]) if pd.notna(row["service_class"]) and row["service_class"] else ""
+                names[rid] = f"{rname} ({scls})" if scls else rname
+        except Exception:
+            pass
+    return configured, names
+
+
+def _fetch_snapshot(configured_routes: list[str], route_names: dict[str, str]) -> dict[str, Any]:
     health = backend.health()
     vehicles_resp = backend.list_vehicles()
     crowding_resp = backend.list_crowding()
@@ -43,185 +74,311 @@ def _fetch_snapshot() -> dict[str, Any]:
     merged: list[dict[str, Any]] = []
     for v in vehicles_resp.get("vehicles", []):
         vno = v.get("vehicle_number")
+        rid = v.get("subscribed_route_id")
         c = crowding_by_vno.get(vno) or {}
         merged.append({
             **v,
+            "route_label": route_names.get(rid, rid or "—"),
             "crowding_status": c.get("crowding_status") or "unknown",
             "crowding_status_raw": c.get("crowding_status_raw"),
             "crowding_observed_at": c.get("observed_at"),
             "crowding_freshness": c.get("crowding_freshness") or "unknown",
         })
 
+    # Route-level rollups
+    by_route: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for v in merged:
+        rid = v.get("subscribed_route_id")
+        if rid:
+            by_route[rid].append(v)
+
+    all_route_ids = list(dict.fromkeys(configured_routes + list(by_route.keys())))
+    route_stats: list[dict[str, Any]] = []
+    zero_obs_routes: list[dict[str, Any]] = []
+
+    for rid in all_route_ids:
+        r_vs = by_route.get(rid, [])
+        c_counts = Counter(v["crowding_status"] for v in r_vs)
+        f_counts = Counter(v.get("freshness", "unknown") for v in r_vs)
+        row = {
+            "route_id": rid,
+            "route_name": route_names.get(rid, rid),
+            "vehicles": len(r_vs),
+            "fresh": f_counts.get("fresh", 0),
+            "delayed": f_counts.get("delayed", 0),
+            "stale": f_counts.get("stale", 0),
+            "seats_available": c_counts.get("seats_available", 0),
+            "standing_only": c_counts.get("standing_only", 0),
+            "overcrowded": c_counts.get("overcrowded", 0),
+            "unknown": c_counts.get("unknown", 0),
+        }
+        route_stats.append(row)
+        if len(r_vs) == 0:
+            zero_obs_routes.append({"route_id": rid, "route_name": route_names.get(rid, rid)})
+
     return {
         "health": health,
         "vehicles": merged,
         "metrics": metrics,
+        "route_stats": route_stats,
+        "active_route_count": len(by_route),
+        "configured_route_count": len(configured_routes) or len(all_route_ids),
+        "zero_obs_routes": zero_obs_routes,
         "refreshed_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
     }
 
 
 def register_dashboard(app) -> None:
+    configured_routes, route_names = _load_route_catalog()
+
     @ui.page("/")
     def dashboard_page() -> None:
         ui.dark_mode().enable()
         ui.add_head_html(
             """
             <style>
-              body { background-color: #0b1120; color: #e2e8f0; }
+              body { background: #0a0f1c; color: #e2e8f0; font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif; }
               .ops-card {
                 background: #111827;
-                border: 1px solid #1e293b;
-                border-radius: 12px;
+                border: 1px solid #1f2937;
+                border-radius: 10px;
                 padding: 14px 16px;
               }
-              .ops-label { color: #94a3b8; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
-              .ops-value { color: #f8fafc; font-size: 24px; font-weight: 700; margin-top: 2px; }
-              .ops-sub { color: #64748b; font-size: 11px; margin-top: 2px; }
+              .kpi-label { color: #94a3b8; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+              .kpi-value { color: #f8fafc; font-size: 22px; font-weight: 700; line-height: 1.2; margin-top: 2px; }
+              .kpi-sub { color: #64748b; font-size: 11px; margin-top: 2px; }
+              .leaflet-tile-pane { filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(90%); }
+              .q-tab { text-transform: none; font-weight: 500; }
             </style>
             """
         )
 
-        selected_vno: dict[str, Any] = {"value": None}
+        selected_vno: dict[str, Optional[str]] = {"value": None}
+        latest_cache: dict[str, dict[str, Any]] = {}
         marker_layers: list[Any] = []
 
         # --- Header ---
-        with ui.row().classes("w-full items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950"):
+        with ui.row().classes("w-full items-center justify-between px-6 py-3 border-b border-slate-800 bg-slate-950"):
             with ui.column().classes("gap-0"):
-                ui.label("Bengaluru Multimodal Transport Intelligence Platform").classes("text-lg font-bold text-slate-100")
-                ui.label("BMTC Live Monitor — Read-only operations view over Parquet telemetry").classes("text-xs text-slate-400")
+                ui.label("Bengaluru Transit Intelligence").classes("text-base font-bold text-slate-100")
+                ui.label("BMTC Real-Time Operations & Crowding Analytics").classes("text-xs text-slate-400")
             with ui.row().classes("items-center gap-3"):
-                api_badge = ui.badge("API: checking", color="grey").classes("px-3 py-1 text-xs")
-                last_update_lbl = ui.label("Last update: —").classes("text-xs text-slate-400")
+                route_options = {"ALL": f"All routes ({len(configured_routes) or 40})"}
+                for rid in configured_routes:
+                    route_options[rid] = f"{route_names.get(rid, rid)} [{rid}]"
+                route_filter = ui.select(route_options, value="ALL", label="Route filter").props("dense outlined dark").classes("w-64")
+                api_badge = ui.badge("API: checking", color="grey").classes("px-2.5 py-1 text-xs")
+                last_update_lbl = ui.label("Updated: —").classes("text-xs text-slate-400 font-mono")
 
-        # --- Body ---
-        with ui.column().classes("w-full max-w-[1600px] mx-auto p-6 gap-5"):
-            # Summary cards
-            with ui.grid(columns=5).classes("w-full gap-4"):
+        # --- Main Container ---
+        with ui.column().classes("w-full max-w-[1680px] mx-auto px-6 py-4 gap-4"):
+            # Compact KPI strip
+            with ui.grid(columns=6).classes("w-full gap-3"):
                 with ui.column().classes("ops-card"):
-                    ui.label("Active Vehicles").classes("ops-label")
-                    card_active = ui.label("—").classes("ops-value")
-                    ui.label("Unique vNos in latest run").classes("ops-sub")
+                    ui.label("Active Vehicles").classes("kpi-label")
+                    kpi_vehicles = ui.label("—").classes("kpi-value")
+                    kpi_vehicles_sub = ui.label("Unique vNos").classes("kpi-sub")
                 with ui.column().classes("ops-card"):
-                    ui.label("Known Crowding").classes("ops-label")
-                    card_known = ui.label("—").classes("ops-value")
-                    ui.label("Excluding status -1 / unknown").classes("ops-sub")
+                    ui.label("Active Routes").classes("kpi-label")
+                    kpi_routes = ui.label("—").classes("kpi-value")
+                    kpi_routes_sub = ui.label("Of configured").classes("kpi-sub")
                 with ui.column().classes("ops-card"):
-                    ui.label("Subscribed Routes").classes("ops-label")
-                    card_routes = ui.label("—").classes("ops-value")
-                    ui.label("Configured Socket.IO refs").classes("ops-sub")
+                    ui.label("Fresh GPS").classes("kpi-label")
+                    kpi_fresh = ui.label("—").classes("kpi-value text-emerald-400")
+                    kpi_fresh_sub = ui.label("Age 0–60s").classes("kpi-sub")
                 with ui.column().classes("ops-card"):
-                    ui.label("Fresh GPS Obs").classes("ops-label")
-                    card_fresh = ui.label("—").classes("ops-value")
-                    ui.label("Telemetry age 0–60s").classes("ops-sub")
+                    ui.label("Known Crowding").classes("kpi-label")
+                    kpi_known = ui.label("—").classes("kpi-value")
+                    kpi_known_sub = ui.label("Excl. status -1").classes("kpi-sub")
                 with ui.column().classes("ops-card"):
-                    ui.label("Collector Status").classes("ops-label")
-                    card_collector = ui.label("—").classes("text-sm font-semibold text-amber-400 mt-2")
-                    card_data_avail = ui.label("—").classes("ops-sub")
+                    ui.label("Overcrowded").classes("kpi-label")
+                    kpi_over = ui.label("—").classes("kpi-value text-red-400")
+                    ui.label("Status 2 / 5").classes("kpi-sub")
+                with ui.column().classes("ops-card"):
+                    ui.label("Collector").classes("kpi-label")
+                    kpi_collector = ui.label("—").classes("text-xs font-semibold text-amber-400 mt-1")
+                    kpi_source = ui.label("—").classes("kpi-sub font-mono")
 
-            # Main row: Map (left) + Vehicle Info & Crowding Analytics (right)
-            with ui.row().classes("w-full gap-5 items-start no-wrap"):
-                with ui.column().classes("ops-card flex-grow gap-2").style("min-width: 60%"):
-                    with ui.row().classes("w-full items-center justify-between"):
-                        ui.label("Live Bengaluru Map (BMTC GPS Positions)").classes("text-sm font-semibold text-slate-200")
-                        with ui.row().classes("gap-3 text-xs text-slate-400"):
-                            ui.label("● Seats available").style("color:#22c55e")
-                            ui.label("● Standing only").style("color:#f97316")
-                            ui.label("● Overcrowded").style("color:#ef4444")
-                            ui.label("● Unknown").style("color:#94a3b8")
-                    lmap = ui.leaflet(center=BENGALURU_CENTER, zoom=11).classes("w-full rounded-lg").style("height: 460px")
-                    map_empty_lbl = ui.label("").classes("text-xs text-amber-400")
+            # 4 Clean Tabs
+            with ui.tabs().classes("w-full text-slate-300 border-b border-slate-800") as tabs:
+                tab_live = ui.tab("Live Vehicle Monitoring")
+                tab_crowd = ui.tab("Crowding Analytics")
+                tab_routes = ui.tab("Route Analytics")
+                tab_health = ui.tab("System Health")
 
-                with ui.column().classes("gap-4").style("width: 38%; min-width: 320px"):
-                    # Vehicle detail panel
-                    with ui.column().classes("ops-card w-full gap-1"):
-                        ui.label("Selected Vehicle Details").classes("text-sm font-semibold text-slate-200 mb-1")
-                        veh_panel = ui.column().classes("w-full gap-1 text-xs text-slate-300")
-                        with veh_panel:
-                            ui.label("Click a map marker or table row to inspect a vehicle.").classes("text-slate-400")
+            with ui.tab_panels(tabs, value=tab_live).classes("w-full bg-transparent p-0"):
+                # === A. LIVE VEHICLE MONITORING ===
+                with ui.tab_panel(tab_live).classes("p-0 pt-2 gap-4"):
+                    with ui.row().classes("w-full gap-4 items-start no-wrap"):
+                        with ui.column().classes("ops-card flex-grow gap-2").style("min-width: 66%"):
+                            with ui.row().classes("w-full items-center justify-between"):
+                                ui.label("Bengaluru Live Fleet Map").classes("text-sm font-semibold text-slate-200")
+                                with ui.row().classes("gap-3 text-xs"):
+                                    ui.label("● Seats available").style("color:#22c55e")
+                                    ui.label("● Standing only").style("color:#f59e0b")
+                                    ui.label("● Overcrowded").style("color:#ef4444")
+                                    ui.label("● Unknown").style("color:#64748b")
+                                    ui.label("◌ Stale GPS").style("color:#94a3b8")
+                            lmap = ui.leaflet(
+                                center=BENGALURU_CENTER,
+                                zoom=11,
+                                options={"zoomControl": True},
+                            ).classes("w-full rounded-lg").style("height: 490px; background: #0f172a;")
+                            map_notice = ui.label("").classes("text-xs text-amber-400")
 
-                    # Crowding analytics
+                        with ui.column().classes("gap-4").style("width: 32%; min-width: 300px"):
+                            with ui.column().classes("ops-card w-full gap-1"):
+                                ui.label("Vehicle Inspector").classes("text-sm font-semibold text-slate-200 mb-1")
+                                veh_panel = ui.column().classes("w-full gap-1 text-xs")
+                                with veh_panel:
+                                    ui.label("Click a row in the table below to inspect a vehicle.").classes("text-slate-400")
+
                     with ui.column().classes("ops-card w-full gap-2"):
-                        ui.label("Crowding Distribution (Collected Observations)").classes("text-sm font-semibold text-slate-200")
-                        ui.label("Represents collected observations in the latest run, not the full BMTC fleet.").classes("text-xs text-slate-500")
-                        crowd_stats_col = ui.column().classes("w-full gap-2")
+                        with ui.row().classes("w-full items-center justify-between"):
+                            ui.label("Live Vehicle Observations").classes("text-sm font-semibold text-slate-200")
+                            search_input = ui.input(placeholder="Search vehicle or route...").props("dense outlined dark").classes("w-64")
+                        v_cols = [
+                            {"name": "vehicle_number", "label": "Vehicle", "field": "vehicle_number", "sortable": True},
+                            {"name": "route_label", "label": "Route", "field": "route_label", "sortable": True},
+                            {"name": "subscribed_route_id", "label": "Route ID", "field": "subscribed_route_id", "sortable": True},
+                            {"name": "crowding_status", "label": "Crowding", "field": "crowding_status", "sortable": True},
+                            {"name": "eta_seconds", "label": "ETA (s)", "field": "eta_seconds", "sortable": True},
+                            {"name": "freshness", "label": "GPS Freshness", "field": "freshness", "sortable": True},
+                            {"name": "crowding_freshness", "label": "Crowding Freshness", "field": "crowding_freshness", "sortable": True},
+                            {"name": "telemetry_timestamp", "label": "Telemetry (UTC)", "field": "telemetry_timestamp", "sortable": True},
+                        ]
+                        veh_table = ui.table(columns=v_cols, rows=[], row_key="vehicle_number", pagination=10).classes("w-full")
 
-            # Bottom row: Recent Observations table + System Health
-            with ui.row().classes("w-full gap-5 items-start no-wrap"):
-                with ui.column().classes("ops-card flex-grow gap-2").style("min-width: 65%"):
-                    with ui.row().classes("w-full items-center justify-between"):
-                        ui.label("Recent Vehicle Observations").classes("text-sm font-semibold text-slate-200")
-                        filter_input = ui.input(placeholder="Filter by vehicle or route...").props("dense outlined dark").classes("w-64")
-                    columns = [
-                        {"name": "vehicle_number", "label": "Vehicle", "field": "vehicle_number", "sortable": True},
-                        {"name": "subscribed_route_id", "label": "Route ID", "field": "subscribed_route_id", "sortable": True},
-                        {"name": "crowding_status", "label": "Crowding", "field": "crowding_status", "sortable": True},
-                        {"name": "telemetry_timestamp", "label": "Telemetry (UTC)", "field": "telemetry_timestamp", "sortable": True},
-                        {"name": "freshness", "label": "GPS Freshness", "field": "freshness", "sortable": True},
-                        {"name": "crowding_freshness", "label": "Crowding Freshness", "field": "crowding_freshness", "sortable": True},
-                    ]
-                    table = ui.table(columns=columns, rows=[], row_key="vehicle_number", pagination=8).classes("w-full")
+                # === B. PASSENGER CROWDING ANALYTICS ===
+                with ui.tab_panel(tab_crowd).classes("p-0 pt-2 gap-4"):
+                    with ui.row().classes("w-full gap-4 items-start no-wrap"):
+                        with ui.column().classes("ops-card gap-2").style("width: 38%; min-width: 320px"):
+                            ui.label("Crowding Distribution").classes("text-sm font-semibold text-slate-200")
+                            ui.label("Latest observed status per vehicle (not full BMTC fleet).").classes("text-xs text-slate-500")
+                            crowd_chart = ui.echart({
+                                "backgroundColor": "transparent",
+                                "tooltip": {"trigger": "item", "formatter": "{b}: {c} ({d}%)"},
+                                "legend": {"bottom": 0, "textStyle": {"color": "#94a3b8", "fontSize": 11}},
+                                "series": [{
+                                    "type": "pie",
+                                    "radius": ["45%", "72%"],
+                                    "label": {"color": "#e2e8f0", "fontSize": 11},
+                                    "data": [],
+                                }],
+                            }).classes("w-full").style("height: 290px")
+                            crowd_bars = ui.column().classes("w-full gap-2 mt-1")
 
-                with ui.column().classes("ops-card gap-1").style("width: 33%; min-width: 280px"):
-                    ui.label("System Health").classes("text-sm font-semibold text-slate-200 mb-1")
-                    health_col = ui.column().classes("w-full gap-1 text-xs text-slate-300")
+                        with ui.column().classes("ops-card flex-grow gap-2"):
+                            ui.label("Route-Level Crowding Breakdown").classes("text-sm font-semibold text-slate-200")
+                            rc_cols = [
+                                {"name": "route_name", "label": "Route", "field": "route_name", "sortable": True},
+                                {"name": "route_id", "label": "ID", "field": "route_id", "sortable": True},
+                                {"name": "vehicles", "label": "Vehicles", "field": "vehicles", "sortable": True},
+                                {"name": "seats_available", "label": "Seats", "field": "seats_available", "sortable": True},
+                                {"name": "standing_only", "label": "Standing", "field": "standing_only", "sortable": True},
+                                {"name": "overcrowded", "label": "Overcrowded", "field": "overcrowded", "sortable": True},
+                                {"name": "unknown", "label": "Unknown", "field": "unknown", "sortable": True},
+                            ]
+                            route_crowd_table = ui.table(columns=rc_cols, rows=[], row_key="route_id", pagination=12).classes("w-full")
 
-        latest_vehicles_cache: dict[str, dict[str, Any]] = {}
+                # === C. ROUTE ANALYTICS ===
+                with ui.tab_panel(tab_routes).classes("p-0 pt-2 gap-4"):
+                    with ui.row().classes("w-full gap-4 items-start no-wrap"):
+                        with ui.column().classes("ops-card flex-grow gap-2"):
+                            ui.label("Per-Route Coverage & Freshness").classes("text-sm font-semibold text-slate-200")
+                            ra_cols = [
+                                {"name": "route_name", "label": "Route", "field": "route_name", "sortable": True},
+                                {"name": "route_id", "label": "Route ID", "field": "route_id", "sortable": True},
+                                {"name": "vehicles", "label": "Vehicles", "field": "vehicles", "sortable": True},
+                                {"name": "fresh", "label": "Fresh", "field": "fresh", "sortable": True},
+                                {"name": "delayed", "label": "Delayed", "field": "delayed", "sortable": True},
+                                {"name": "stale", "label": "Stale", "field": "stale", "sortable": True},
+                            ]
+                            route_analytics_table = ui.table(columns=ra_cols, rows=[], row_key="route_id", pagination=15).classes("w-full")
+
+                        with ui.column().classes("ops-card gap-2").style("width: 30%; min-width: 260px"):
+                            ui.label("Routes With 0 Observed Vehicles").classes("text-sm font-semibold text-slate-200")
+                            ui.label("Subscribed successfully, but no vehicles present in latest snapshot.").classes("text-xs text-slate-500")
+                            zero_routes_col = ui.column().classes("w-full gap-1 text-xs")
+
+                # === D. SYSTEM HEALTH ===
+                with ui.tab_panel(tab_health).classes("p-0 pt-2 gap-4"):
+                    with ui.row().classes("w-full gap-4 items-start no-wrap"):
+                        with ui.column().classes("ops-card flex-grow gap-1"):
+                            ui.label("Collector & API Health").classes("text-sm font-semibold text-slate-200 mb-1")
+                            health_panel = ui.column().classes("w-full gap-1 text-xs")
+                        with ui.column().classes("ops-card flex-grow gap-1"):
+                            ui.label("Latest Run Metrics (Validation Report)").classes("text-sm font-semibold text-slate-200 mb-1")
+                            metrics_panel = ui.column().classes("w-full gap-1 text-xs")
 
         def render_vehicle_detail(vno: Optional[str]) -> None:
             veh_panel.clear()
             with veh_panel:
-                v = latest_vehicles_cache.get(vno) if vno else None
+                v = latest_cache.get(vno) if vno else None
                 if not v:
-                    ui.label("Click a map marker or table row to inspect a vehicle.").classes("text-slate-400")
+                    ui.label("Click a row in the table below to inspect a vehicle.").classes("text-slate-400")
                     return
-                fields = [
+                items = [
                     ("Registration", v.get("vehicle_number")),
+                    ("Route", v.get("route_label")),
                     ("Subscribed Route ID", v.get("subscribed_route_id")),
-                    ("Latitude / Longitude", f"{v.get('latitude')}, {v.get('longitude')}"),
+                    ("Coordinates", f"{v.get('latitude')}, {v.get('longitude')}"),
                     ("Bearing", f"{v.get('bearing')}°" if v.get("bearing") is not None else "—"),
                     ("ETA (next stop)", f"{v.get('eta_seconds')} s" if v.get("eta_seconds") is not None else "—"),
                     ("GPS Freshness", v.get("freshness")),
                     ("Crowding Status", f"{CROWDING_LABELS.get(v.get('crowding_status'), 'Unknown')} (raw: {v.get('crowding_status_raw')})"),
                     ("Crowding Freshness", v.get("crowding_freshness")),
-                    ("Telemetry Timestamp", v.get("telemetry_timestamp")),
+                    ("Telemetry Time", v.get("telemetry_timestamp")),
+                    ("Crowding Time", v.get("crowding_observed_at")),
                 ]
-                for k, val in fields:
-                    with ui.row().classes("w-full justify-between border-b border-slate-800/60 py-1"):
+                for k, val in items:
+                    with ui.row().classes("w-full justify-between border-b border-slate-800/70 py-1"):
                         ui.label(k).classes("text-slate-400")
                         ui.label(str(val) if val is not None else "—").classes("font-mono text-slate-100")
 
         def refresh() -> None:
             try:
-                snap = _fetch_snapshot()
+                snap = _fetch_snapshot(configured_routes, route_names)
             except Exception as exc:
                 api_badge.set_text("API: error")
                 api_badge.props("color=negative")
-                map_empty_lbl.set_text(f"Backend read error: {exc}")
+                map_notice.set_text(f"Backend read error: {exc}")
                 return
 
             h = snap["health"]
-            vehicles = snap["vehicles"]
+            all_vehicles = snap["vehicles"]
             metrics = snap["metrics"]
-            latest_vehicles_cache.clear()
-            for v in vehicles:
+            selected_route = route_filter.value or "ALL"
+
+            vehicles = (
+                all_vehicles if selected_route == "ALL"
+                else [v for v in all_vehicles if v.get("subscribed_route_id") == selected_route]
+            )
+            latest_cache.clear()
+            for v in all_vehicles:
                 if v.get("vehicle_number"):
-                    latest_vehicles_cache[v["vehicle_number"]] = v
+                    latest_cache[v["vehicle_number"]] = v
 
             api_badge.set_text("API: online")
             api_badge.props("color=positive")
-            last_update_lbl.set_text(f"Last refresh: {snap['refreshed_at']}")
+            last_update_lbl.set_text(f"Updated: {snap['refreshed_at']}")
 
+            fresh_cnt = sum(1 for v in vehicles if v.get("freshness") == "fresh")
             known_cnt = sum(1 for v in vehicles if v.get("crowding_status") != "unknown")
-            fresh_obs = (metrics.get("live_telemetry") or {}).get("freshness_counts", {}).get("fresh", 0)
+            over_cnt = sum(1 for v in vehicles if v.get("crowding_status") == "overcrowded")
 
-            card_active.set_text(str(len(vehicles)))
-            card_known.set_text(str(known_cnt))
-            card_routes.set_text(str(h.get("subscribed_route_count") or 0))
-            card_fresh.set_text(str(fresh_obs))
-            card_collector.set_text(str(h.get("collector_process_status", "unknown")).replace("_", " "))
-            card_data_avail.set_text(f"Data available: {h.get('data_available')}")
+            kpi_vehicles.set_text(str(len(vehicles)))
+            kpi_vehicles_sub.set_text(f"Total in state: {len(all_vehicles)}")
+            kpi_routes.set_text(f"{snap['active_route_count']} / {snap['configured_route_count']}")
+            kpi_routes_sub.set_text(f"{len(snap['zero_obs_routes'])} with 0 obs")
+            kpi_fresh.set_text(str(fresh_cnt))
+            kpi_known.set_text(str(known_cnt))
+            kpi_known_sub.set_text(f"{len(vehicles) - known_cnt} unknown")
+            kpi_over.set_text(str(over_cnt))
+            kpi_collector.set_text(str(h.get("collector_process_status", "unknown")).replace("_", " "))
+            kpi_source.set_text(str(h.get("data_source", "—")))
 
-            # Map markers
+            # Update map markers
             for layer in marker_layers:
                 try:
                     lmap.remove_layer(layer)
@@ -230,87 +387,137 @@ def register_dashboard(app) -> None:
             marker_layers.clear()
 
             if not vehicles:
-                map_empty_lbl.set_text("No vehicle telemetry found in data/processed/live_positions/.")
+                map_notice.set_text("No vehicle positions for the selected filter.")
             else:
-                map_empty_lbl.set_text("")
+                map_notice.set_text("")
                 for v in vehicles:
                     lat, lon = v.get("latitude"), v.get("longitude")
                     if lat is None or lon is None:
                         continue
                     c_status = v.get("crowding_status", "unknown")
-                    color = CROWDING_COLORS.get(c_status, "#94a3b8")
-                    is_stale = v.get("freshness") == "stale"
-                    vno = v.get("vehicle_number")
+                    color = CROWDING_COLORS.get(c_status, "#64748b")
+                    f_status = v.get("freshness", "unknown")
+                    is_stale = f_status == "stale"
+                    is_delayed = f_status == "delayed"
                     marker = lmap.generic_layer(
                         name="circleMarker",
                         args=[
                             [lat, lon],
                             {
-                                "radius": 7,
-                                "color": "#f8fafc" if not is_stale else "#475569",
-                                "weight": 1.5,
+                                "radius": 6 if is_stale else 7,
+                                "color": "#475569" if is_stale else ("#facc15" if is_delayed else "#f8fafc"),
+                                "weight": 1.2,
                                 "fillColor": color,
-                                "fillOpacity": 0.9 if not is_stale else 0.35,
+                                "fillOpacity": 0.35 if is_stale else 0.9,
                                 "dashArray": "3 3" if is_stale else None,
                             },
                         ],
                     )
                     marker_layers.append(marker)
 
-            # Crowding analytics
-            crowd_stats_col.clear()
-            total = len(vehicles) or 1
-            counts = {k: 0 for k in ("seats_available", "standing_only", "overcrowded", "unknown")}
-            for v in vehicles:
-                cs = v.get("crowding_status", "unknown")
-                counts[cs] = counts.get(cs, 0) + 1
-            with crowd_stats_col:
-                for key in ("seats_available", "standing_only", "overcrowded", "unknown"):
-                    cnt = counts[key]
-                    pct = (cnt / total) * 100 if vehicles else 0.0
-                    color = CROWDING_COLORS[key]
-                    with ui.column().classes("w-full gap-0"):
-                        with ui.row().classes("w-full justify-between text-xs"):
-                            ui.label(CROWDING_LABELS[key]).classes("text-slate-300")
-                            ui.label(f"{cnt} ({pct:.1f}%)").classes("font-mono text-slate-200")
-                        ui.linear_progress(value=pct / 100.0, show_value=False).props(f'color="{color}" rounded size="6px"')
-
-            # Table with filter
-            q = (filter_input.value or "").strip().lower()
+            # Vehicle table
+            q = (search_input.value or "").strip().lower()
             filtered = [
                 v for v in vehicles
                 if not q
                 or q in str(v.get("vehicle_number") or "").lower()
                 or q in str(v.get("subscribed_route_id") or "").lower()
+                or q in str(v.get("route_label") or "").lower()
             ]
-            table.rows = filtered
-            table.update()
+            veh_table.rows = filtered
+            veh_table.update()
+
+            # Crowding chart + bars
+            c_counts = Counter(v.get("crowding_status", "unknown") for v in vehicles)
+            total = len(vehicles) or 1
+            chart_data = [
+                {
+                    "name": CROWDING_LABELS[k],
+                    "value": c_counts.get(k, 0),
+                    "itemStyle": {"color": CROWDING_COLORS[k]},
+                }
+                for k in ("seats_available", "standing_only", "overcrowded", "unknown")
+                if c_counts.get(k, 0) > 0
+            ]
+            crowd_chart.options["series"][0]["data"] = chart_data
+            crowd_chart.update()
+
+            crowd_bars.clear()
+            with crowd_bars:
+                for k in ("seats_available", "standing_only", "overcrowded", "unknown"):
+                    cnt = c_counts.get(k, 0)
+                    pct = (cnt / total) * 100 if vehicles else 0.0
+                    with ui.row().classes("w-full justify-between text-xs"):
+                        ui.label(CROWDING_LABELS[k]).classes("text-slate-300")
+                        ui.label(f"{cnt} ({pct:.1f}%)").classes("font-mono text-slate-200")
+
+            # Route analytics & zero-obs list
+            route_crowd_table.rows = snap["route_stats"]
+            route_crowd_table.update()
+            route_analytics_table.rows = snap["route_stats"]
+            route_analytics_table.update()
+
+            zero_routes_col.clear()
+            with zero_routes_col:
+                if not snap["zero_obs_routes"]:
+                    ui.label("All configured routes have live observations.").classes("text-emerald-400")
+                else:
+                    for zr in snap["zero_obs_routes"]:
+                        with ui.row().classes("w-full justify-between border-b border-slate-800/60 py-1"):
+                            ui.label(zr["route_name"]).classes("text-slate-300")
+                            ui.label(zr["route_id"]).classes("font-mono text-slate-500")
 
             # System health panel
-            health_col.clear()
-            with health_col:
-                h_fields = [
-                    ("API Availability", h.get("api_status")),
+            health_panel.clear()
+            with health_panel:
+                h_items = [
+                    ("API Status", h.get("api_status")),
                     ("Collector Process", h.get("collector_process_status")),
-                    ("Last Telemetry", h.get("last_telemetry_timestamp")),
+                    ("Active Data Source", h.get("data_source")),
+                    ("Collector Heartbeat", h.get("collector_heartbeat_at")),
+                    ("Last Telemetry TS", h.get("last_telemetry_timestamp")),
                     ("Last Crowding Resp", h.get("last_crowding_response_timestamp")),
+                    ("Last Crowding Freshness", h.get("last_crowding_freshness")),
                     ("Last Checkpoint", h.get("last_successful_checkpoint")),
                     ("Subscribed Routes", h.get("subscribed_route_count")),
                     ("Reconnect Count", h.get("reconnect_count")),
                     ("API Failure Count", h.get("api_failure_count")),
+                    ("Out-of-Order Rejected", h.get("out_of_order_rejected")),
                 ]
-                for k, val in h_fields:
-                    with ui.row().classes("w-full justify-between border-b border-slate-800/60 py-1"):
+                for k, val in h_items:
+                    with ui.row().classes("w-full justify-between border-b border-slate-800/70 py-1"):
+                        ui.label(k).classes("text-slate-400")
+                        ui.label(str(val) if val is not None else "—").classes("font-mono text-slate-100")
+
+            # Validation metrics panel
+            metrics_panel.clear()
+            live_m = metrics.get("live_telemetry") or {}
+            crowd_m = metrics.get("crowding") or {}
+            fresh_m = live_m.get("freshness_counts") or {}
+            with metrics_panel:
+                m_items = [
+                    ("Latest Validation Run", metrics.get("latest_run_tag")),
+                    ("Messages Received", live_m.get("total_messages_received")),
+                    ("Parsed Observations", live_m.get("observations_after_dedup")),
+                    ("Fresh / Delayed / Stale", f"{fresh_m.get('fresh', 0)} / {fresh_m.get('delayed', 0)} / {fresh_m.get('stale', 0)}"),
+                    ("Crowding Batches Sent", crowd_m.get("batches_sent")),
+                    ("Crowding Batches Failed", crowd_m.get("batches_failed")),
+                    ("Crowding Retries", crowd_m.get("total_retries")),
+                    ("Unknown Crowding Obs", crowd_m.get("unknown_statuses")),
+                ]
+                for k, val in m_items:
+                    with ui.row().classes("w-full justify-between border-b border-slate-800/70 py-1"):
                         ui.label(k).classes("text-slate-400")
                         ui.label(str(val) if val is not None else "—").classes("font-mono text-slate-100")
 
             if selected_vno["value"]:
                 render_vehicle_detail(selected_vno["value"])
 
-        filter_input.on("update:model-value", lambda _: refresh())
-        table.on("rowClick", lambda e: (selected_vno.__setitem__("value", e.args[1].get("vehicle_number")), render_vehicle_detail(selected_vno["value"])))
+        route_filter.on("update:model-value", lambda _: refresh())
+        search_input.on("update:model-value", lambda _: refresh())
+        veh_table.on("rowClick", lambda e: (selected_vno.__setitem__("value", e.args[1].get("vehicle_number")), render_vehicle_detail(selected_vno["value"])))
 
         refresh()
         ui.timer(4.0, refresh)
 
-    ui.run_with(app, title="BMTC Live Monitor", dark=True)
+    ui.run_with(app, title="Bengaluru Transit Intelligence", dark=True)

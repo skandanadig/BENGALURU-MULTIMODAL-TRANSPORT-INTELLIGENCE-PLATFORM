@@ -1174,6 +1174,6 @@ def register_dashboard(app) -> None:
 
         refresh()
         refresh_temporal()
-        ui.timer(4.0, lambda: (refresh(), refresh_trains_layer()))
+        ui.timer(10.0, lambda: (refresh(), refresh_trains_layer()))
 
     ui.run_with(app, title="Bengaluru Transit Intelligence", dark=True)

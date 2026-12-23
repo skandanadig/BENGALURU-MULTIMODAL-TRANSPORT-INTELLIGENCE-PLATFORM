@@ -117,11 +117,22 @@ class LiveStateStore:
         return True
 
 
+_live_state_cache: dict[str, tuple[tuple[int, int], dict[str, Any]]] = {}
+
+
 def read_live_state(path: Path = LIVE_STATE_PATH) -> Optional[dict[str, Any]]:
     if not path.exists():
         return None
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        st = path.stat()
+        sig = (st.st_mtime_ns, st.st_size)
+        key = str(path)
+        cached = _live_state_cache.get(key)
+        if cached is not None and cached[0] == sig:
+            return cached[1]
+        data = json.loads(path.read_text(encoding="utf-8"))
+        _live_state_cache[key] = (sig, data)
+        return data
     except (OSError, json.JSONDecodeError):
         return None
 

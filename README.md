@@ -23,6 +23,36 @@ Real-time **BMTC bus tracking**, **passenger crowding analytics**, **Namma Metro
 
 ![Route Analytics](docs/screenshots/route_analytics.jpg)
 
+## Map Modes & Thresholds
+
+### 1. Vehicles Mode (`live_fleet_map.jpg`)
+- **GPS Freshness:** `fresh` (white ring, age `0–60 s`) · `delayed` (yellow ring, `60–180 s`) · `stale` (dashed grey ring, `> 180 s`, hidden unless **Stale** toggle is ON)
+- **Crowding Fill:** Green (`seats_available`) · Amber (`standing_only`) · Red (`overcrowded`, raw status `2 / 5`) · Grey (`unknown`, raw status `-1` or missing)
+
+### 2. Bus Density Heatmap
+- Aggregates **unique deduplicated buses** into `~0.008°` (~880 m) geographic grid cells.
+- **Intensity thresholds** (`cell_count / max_cell_count`):
+  - **Low (`< 0.35`):** Blue (`#38bdf8`)
+  - **Medium (`0.35 – 0.65`):** Amber (`#f59e0b`)
+  - **High (`>= 0.65`):** Red (`#ef4444`)
+
+![Bus Density Heatmap](docs/screenshots/bus_density_heatmap.jpg)
+
+### 3. Crowding Heatmap
+- Renders `320 m` radial crowding zones at each active vehicle's latest GPS coordinate.
+- **Colors:** Green (`seats_available`, opacity `0.38`) · Amber (`standing_only`, `0.38`) · Red (`overcrowded`, `0.38`) · Grey (`unknown`, `0.18`).
+
+![Crowding Heatmap](docs/screenshots/crowding_heatmap.jpg)
+
+### 4. Route Segments
+- Draws decoded BMTC polylines for all routes with active observations, colored by **worst observed crowding** on that route:
+  - **Red (`weight 4`):** `>= 1` overcrowded bus observed
+  - **Amber (`weight 4`):** `>= 1` standing-only bus observed (none overcrowded)
+  - **Green (`weight 2.8`):** `>= 1` seats-available bus observed
+  - **Grey (`weight 2.8`, opacity `0.4`):** Only `unknown` crowding observations
+
+![Route Segments](docs/screenshots/route_segments.jpg)
+
 ## Architecture
 
 ```text

@@ -2,6 +2,8 @@
 
 Real-time **BMTC bus tracking**, **passenger crowding analytics**, **Namma Metro integration**, **network & corridor intelligence**, and **multimodal journey planning** for Bengaluru — built with Python, FastAPI, NiceGUI, and Leaflet.
 
+**Live Demo:** https://bengaluru-multimodal-transport.onrender.com/
+
 ![Live Fleet Map — 1,114+ Active BMTC Buses](docs/screenshots/live_fleet_map.jpg)
 
 ## Highlights

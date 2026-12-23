@@ -283,6 +283,7 @@ def register_dashboard(app) -> None:
                                             "bus_density": "Bus Density Heatmap",
                                             "crowding_heatmap": "Crowding Heatmap",
                                             "route_segments": "Route Segments",
+                                            "speed_congestion": "Speed / Congestion",
                                         },
                                         value="vehicles",
                                     ).props("dense outlined dark").classes("w-44")
@@ -319,9 +320,11 @@ def register_dashboard(app) -> None:
 
                                     map_style_select.on("update:model-value", lambda: _apply_map_style())
                                     include_stale_toggle = ui.switch("Stale", value=False).props("dense dark color=amber")
+                                    solo_toggle = ui.switch("Solo", value=False).props("dense dark color=sky")
                                     bus_toggle = ui.switch("Bus", value=True).props("dense dark color=cyan")
                                     metro_toggle = ui.switch("Metro", value=False).props("dense dark color=purple")
                                     trains_toggle = ui.switch("Trains (Sim)", value=False).props("dense dark color=pink")
+                                    clear_sel_btn = ui.button("Clear Selection").props("dense outline color=amber size=sm")
                                     ui.label("● Seats").style("color:#22c55e")
                                     ui.label("● Standing").style("color:#f59e0b")
                                     ui.label("● Overcrowded").style("color:#ef4444")
@@ -841,7 +844,13 @@ def register_dashboard(app) -> None:
                 map_notice.set_text("No vehicle positions for the selected filter.")
             else:
                 map_notice.set_text("")
+                solo_rid = None
+                if solo_toggle.value and selected_vno.get("value"):
+                    sv = latest_cache.get(selected_vno["value"])
+                    solo_rid = sv.get("subscribed_route_id") if sv else None
                 for v in vehicles:
+                    if solo_rid and v.get("subscribed_route_id") != solo_rid:
+                        continue
                     lat, lon = v.get("latitude"), v.get("longitude")
                     if lat is None or lon is None:
                         continue
@@ -907,6 +916,126 @@ def register_dashboard(app) -> None:
                             group.removeLayer(markers[vno]);
                             delete markers[vno];
                         }}
+                    }}
+                }})();
+            """)
+
+            # Render analytics layers (bus_density / crowding_heatmap / route_segments) in 1 batched JS call
+            mode = layer_select.value if bus_toggle.value else "vehicles"
+            analytics_circles: list[dict[str, Any]] = []
+            analytics_lines: list[dict[str, Any]] = []
+            if mode == "bus_density":
+                grid: dict[tuple[int, int], int] = defaultdict(int)
+                for v in vehicles:
+                    if not include_stale_toggle.value and v.get("freshness") == "stale":
+                        continue
+                    lat, lon = v.get("latitude"), v.get("longitude")
+                    if lat is None or lon is None or lat == 0 or lon == 0:
+                        continue
+                    key = (int(round(float(lat) / 0.008)), int(round(float(lon) / 0.008)))
+                    grid[key] += 1
+                max_cnt = max(grid.values(), default=1)
+                for (gi, gj), cnt in grid.items():
+                    intensity = cnt / max_cnt
+                    color = "#ef4444" if intensity >= 0.65 else ("#f59e0b" if intensity >= 0.35 else "#38bdf8")
+                    analytics_circles.append({
+                        "lat": round(gi * 0.008, 5),
+                        "lon": round(gj * 0.008, 5),
+                        "r": 260 + intensity * 420,
+                        "color": color,
+                        "op": 0.22 + intensity * 0.45,
+                        "label": f"{cnt} unique bus(es) in cell",
+                    })
+            elif mode == "crowding_heatmap":
+                for v in vehicles:
+                    if not include_stale_toggle.value and v.get("freshness") == "stale":
+                        continue
+                    lat, lon = v.get("latitude"), v.get("longitude")
+                    if lat is None or lon is None or lat == 0 or lon == 0:
+                        continue
+                    cs = v.get("crowding_status", "unknown")
+                    color = CROWDING_COLORS.get(cs, "#64748b")
+                    analytics_circles.append({
+                        "lat": float(lat),
+                        "lon": float(lon),
+                        "r": 320,
+                        "color": color,
+                        "op": 0.38 if cs != "unknown" else 0.18,
+                        "label": f"{v.get('vehicle_number')}: {CROWDING_LABELS.get(cs, 'Unknown')}",
+                    })
+            elif mode == "route_segments":
+                by_rid_crowd: dict[str, Counter] = defaultdict(Counter)
+                for v in vehicles:
+                    if not include_stale_toggle.value and v.get("freshness") == "stale":
+                        continue
+                    rid = str(v.get("subscribed_route_id") or "")
+                    if rid:
+                        by_rid_crowd[rid][v.get("crowding_status", "unknown")] += 1
+                for rid, cnts in by_rid_crowd.items():
+                    poly = (route_meta.get(rid) or {}).get("polyline_coords") or []
+                    if not poly:
+                        continue
+                    if cnts.get("overcrowded", 0) > 0:
+                        color, lbl_c = "#ef4444", "overcrowded"
+                    elif cnts.get("standing_only", 0) > 0:
+                        color, lbl_c = "#f59e0b", "standing_only"
+                    elif cnts.get("seats_available", 0) > 0:
+                        color, lbl_c = "#22c55e", "seats_available"
+                    else:
+                        color, lbl_c = "#64748b", "unknown"
+                    tot = sum(cnts.values())
+                    analytics_lines.append({
+                        "coords": poly,
+                        "color": color,
+                        "weight": 4 if lbl_c in ("overcrowded", "standing_only") else 2.8,
+                        "op": 0.85 if lbl_c != "unknown" else 0.4,
+                        "label": f"{route_names.get(rid, rid)} — {tot} bus(es), {lbl_c.replace('_', ' ')}",
+                    })
+            elif mode == "speed_congestion":
+                from operations_analytics import update_and_compute_speeds
+                spd_res = update_and_compute_speeds(vehicles)
+                spd_colors = {
+                    "heavy_congestion": "#ef4444",
+                    "slow": "#f59e0b",
+                    "free_flow": "#22c55e",
+                    "halted": "#64748b",
+                    "unknown": "#475569",
+                }
+                for sv in spd_res.get("vehicles", []):
+                    cls = sv["congestion_class"]
+                    sp = sv.get("speed_kmh")
+                    sp_lbl = f"{sp:.1f} km/h" if sp is not None else cls.replace("_", " ")
+                    analytics_circles.append({
+                        "lat": sv["latitude"],
+                        "lon": sv["longitude"],
+                        "r": 240,
+                        "color": spd_colors.get(cls, "#64748b"),
+                        "op": 0.65 if cls in ("heavy_congestion", "slow", "free_flow") else 0.3,
+                        "label": f"{sv['vehicle_number']} ({route_names.get(sv['route_id'], sv['route_id'])}) — {sp_lbl}",
+                    })
+
+            ui.run_javascript(f"""
+                (() => {{
+                    const el = getElement({map_id});
+                    if (!el || !el.map) return;
+                    const map = el.map;
+                    if (!map._bmtcAnalyticsGroup) {{
+                        map._bmtcAnalyticsGroup = L.layerGroup().addTo(map);
+                    }}
+                    const ag = map._bmtcAnalyticsGroup;
+                    ag.clearLayers();
+                    const circles = {json.dumps(analytics_circles)};
+                    const lines = {json.dumps(analytics_lines)};
+                    for (const c of circles) {{
+                        L.circle([c.lat, c.lon], {{
+                            radius: c.r, stroke: false,
+                            fillColor: c.color, fillOpacity: c.op
+                        }}).bindTooltip(c.label).addTo(ag);
+                    }}
+                    for (const l of lines) {{
+                        L.polyline(l.coords, {{
+                            color: l.color, weight: l.weight, opacity: l.op
+                        }}).bindTooltip(l.label).addTo(ag);
                     }}
                 }})();
             """)
@@ -1160,6 +1289,16 @@ def register_dashboard(app) -> None:
                 f"{metro_simulation.DISCLAIMER} ({len(sim_trains)} trains on PURPLE/GREEN/YELLOW)"
             )
 
+        def _clear_all_selection() -> None:
+            selected_vno["value"] = None
+            solo_toggle.value = False
+            clear_route_overlay()
+            _jp_clear_map()
+            render_vehicle_detail(None)
+            refresh()
+
+        clear_sel_btn.on("click", _clear_all_selection)
+        solo_toggle.on("update:model-value", lambda _: refresh())
         lmap.on("map-click", on_map_click)
         bus_toggle.on("update:model-value", lambda _: refresh())
         metro_toggle.on("update:model-value", lambda _: refresh_metro_layer())

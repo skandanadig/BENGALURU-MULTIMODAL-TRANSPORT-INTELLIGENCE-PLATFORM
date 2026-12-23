@@ -446,6 +446,22 @@ def analytics_historical() -> dict[str, Any]:
 
     return compute_historical_summary()
 
+
+@app.get("/api/analytics/bunching")
+def analytics_bunching(max_distance_m: float = 300.0) -> dict[str, Any]:
+    from operations_analytics import compute_bus_bunching
+
+    vehicles = list_vehicles().get("vehicles", [])
+    return compute_bus_bunching(vehicles, max_bunch_distance_m=max_distance_m)
+
+
+@app.get("/api/analytics/speed")
+def analytics_speed() -> dict[str, Any]:
+    from operations_analytics import update_and_compute_speeds
+
+    vehicles = list_vehicles().get("vehicles", [])
+    return update_and_compute_speeds(vehicles)
+
 # Register NiceGUI live monitoring dashboard on the same FastAPI app
 try:
     from dashboard import register_dashboard

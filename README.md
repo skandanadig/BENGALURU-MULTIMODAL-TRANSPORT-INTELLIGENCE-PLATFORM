@@ -19,6 +19,8 @@ Real-time **BMTC bus tracking**, **passenger crowding analytics**, **Namma Metro
   - Route aggregation & rankings, BMTC–Metro proximity connectivity (`300 m / 500 m`), shared-corridor overlap (`2,252` shared stop-segments), and cached historical summaries (`375,315` cleaned GPS rows, `59,849` crowding rows).
   - Baseline hierarchical historical-median travel-time estimator (`src/travel_time_estimator.py`: `0.81 min` MAE on chronological 70/30 split).
 
+![Historical Hour-of-Day × Route Heatmap](docs/screenshots/temporal_heatmap.jpg)
+
 ![Multimodal Journey Planner — Majestic to Konanakunte Cross](docs/screenshots/journey_planner.jpg)
 
 ![Crowding Analytics](docs/screenshots/crowding_analytics.jpg)
@@ -54,6 +56,12 @@ Real-time **BMTC bus tracking**, **passenger crowding analytics**, **Namma Metro
   - **Grey (`weight 2.8`, opacity `0.4`):** Only `unknown` crowding observations
 
 ![Route Segments](docs/screenshots/route_segments.jpg)
+
+### 5. Speed / Congestion
+- EMA-smoothed live speed computed from consecutive GPS fixes per vehicle (`dt` `5–600 s`, max `140 km/h`).
+- **Thresholds:** Red `< 10 km/h` (heavy congestion) · Amber `10–20 km/h` (slow) · Green `>= 20 km/h` (free-flow) · Slate (`halted` / warming up).
+
+![Speed / Congestion](docs/screenshots/speed_congestion.jpg)
 
 ## Architecture
 
